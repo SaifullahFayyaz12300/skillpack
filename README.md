@@ -57,7 +57,12 @@ Ready-made examples live in [`examples/`](examples/): `video-captions` and
 `pr-description`, plus a filmmaking set for AI video creators —
 `hollywood-character` (believable character performance),
 `continuity-supervisor` (keeping subject, light, and motion continuous across
-clips), and `senior-editor` (pacing, sound effects, and music editing).
+clips), and `streaming-editor` (streaming-platform editorial standards:
+measured loudness, caption rules, invisible joins, pass/fail QC — with
+edit-decision and QC templates). The filmmaking skills are model-agnostic:
+they work with any AI model that can read instructions — GPT/Astra, Claude,
+Gemini, or open models — and multimodal models that watch and hear get the
+most from the QC checks.
 
 ## Install
 
