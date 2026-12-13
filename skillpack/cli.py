@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .core import DEFAULT_SKILLS_DIR, SkillpackError, init_skill, install_skill, list_skills
+from .github import find_skills, install_from_github, is_github_spec
 from .pack import ARCHIVE_SUFFIX, pack_skill, unpack_skill
 from .validate import validate_skill
 
@@ -45,7 +46,25 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_find(args: argparse.Namespace) -> int:
+    keyword = " ".join(args.keyword)
+    results = find_skills(keyword, limit=args.limit)
+    if not results:
+        print(f"no skill packs found on GitHub for {keyword!r}")
+        return 0
+    for repo in results:
+        print(f"{repo.full_name}  ★{repo.stars}")
+        if repo.description:
+            print(f"  {repo.description}")
+        print(f"  {repo.install_hint}")
+    return 0
+
+
 def _cmd_install(args: argparse.Namespace) -> int:
+    if is_github_spec(args.source):
+        dest = install_from_github(args.source, args.target, force=args.force)
+        print(f"installed: {dest}")
+        return 0
     source = Path(args.source)
     if source.is_file() and source.name.endswith(ARCHIVE_SUFFIX):
         dest = unpack_skill(source, args.target, force=args.force)
@@ -64,7 +83,7 @@ def _cmd_pack(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, install, and pack reusable "
+        description="Scaffold, validate, list, find, install, and pack reusable "
         "skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -83,10 +102,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("directory", help="directory containing skill folders")
     p_list.set_defaults(func=_cmd_list)
 
-    p_install = sub.add_parser(
-        "install", help="install a skill folder or .skillpack.zip archive"
+    p_find = sub.add_parser("find", help="search GitHub for skill packs")
+    p_find.add_argument("keyword", nargs="+", help="words to search for")
+    p_find.add_argument(
+        "--limit", type=int, default=10, help="maximum results (default: 10)"
     )
-    p_install.add_argument("source", help="skill folder or .skillpack.zip archive")
+    p_find.set_defaults(func=_cmd_find)
+
+    p_install = sub.add_parser(
+        "install",
+        help="install a skill folder, .skillpack.zip archive, or github:owner/repo[/path]",
+    )
+    p_install.add_argument(
+        "source",
+        help="skill folder, .skillpack.zip archive, or github:owner/repo[/path][@ref]",
+    )
     p_install.add_argument(
         "--target",
         default=str(DEFAULT_SKILLS_DIR),

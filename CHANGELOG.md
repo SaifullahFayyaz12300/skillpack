@@ -4,6 +4,22 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- `skillpack find <keyword>` — search GitHub for skill packs (repository
+  search over name, description, and topics, sorted by stars), printing a
+  ready-to-run install command for each result. Optional `GITHUB_TOKEN`
+  raises the API rate limit.
+- `skillpack install github:owner/repo[/path][@ref]` — install a skill
+  straight from GitHub: downloads the repo tarball, locates the skill
+  (repo root, a named subfolder, or the single skill in a library repo;
+  several skills means it lists the choices instead of guessing),
+  validates it like a local install, and refuses unsafe archive entries.
+- Library API: `find_skills`, `install_from_github`, `parse_github_source`,
+  `GitHubSource`, `RepoResult`.
+
 ## [0.1.2] - 2026-12-13
 
 ### Changed

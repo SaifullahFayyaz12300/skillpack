@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, install, and pack reusable **skills** for AI
+Scaffold, validate, list, find, install, and pack reusable **skills** for AI
 assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -109,16 +109,32 @@ skillpack list skills/
 # broken-one — INVALID: name 'other' does not match folder name 'broken-one'
 ```
 
+### Find skills on GitHub
+
+```bash
+skillpack find video captions
+# alice/caption-skills  ★42
+#   Caption skills for short video
+#   skillpack install github:alice/caption-skills
+```
+
+Searches GitHub repositories by name, description, and topics, sorted by
+stars. Set `GITHUB_TOKEN` in the environment to raise the API rate limit.
+
 ### Install a skill
 
 ```bash
 skillpack install skills/my-skill                 # into ~/.config/skills
 skillpack install skills/my-skill --target ./skills
 skillpack install my-skill.skillpack.zip          # archives work too
+skillpack install github:alice/caption-skills     # straight from GitHub
+skillpack install github:alice/pack/skills/demo   # one skill inside a pack
+skillpack install github:alice/pack@v1.2.0        # pin a branch/tag/commit
 ```
 
-The skill is validated before installing. Existing skills are not overwritten
-unless you pass `--force`.
+The skill is validated before installing, wherever it came from. Installing
+a whole pack that contains several skills lists the choices instead of
+guessing. Existing skills are not overwritten unless you pass `--force`.
 
 ### Pack a skill for sharing
 
@@ -135,12 +151,14 @@ skillpack can install it with `skillpack install my-skill.skillpack.zip`.
 Everything the CLI does is importable:
 
 ```python
-from skillpack import init_skill, validate_skill, list_skills, install_skill, pack_skill
+from skillpack import (find_skills, init_skill, install_from_github,
+                       install_skill, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
 print(result.ok, result.errors)
 pack_skill("skills/my-skill")
+install_from_github("github:alice/pack/skills/demo")
 ```
 
 ## Development
