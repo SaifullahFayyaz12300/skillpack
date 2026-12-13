@@ -11,7 +11,7 @@ from .frontmatter import FrontmatterError, parse_frontmatter
 from .pack import pack_skill, unpack_skill
 from .validate import ValidationResult, validate_skill
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "FrontmatterError",

@@ -53,8 +53,11 @@ Any other files in the folder travel with the skill. Relative links and
 images in `SKILL.md` must point at files that exist in the folder —
 `skillpack validate` checks this.
 
-Two ready-made examples live in [`examples/`](examples/): `video-captions`
-and `pr-description`.
+Ready-made examples live in [`examples/`](examples/): `video-captions` and
+`pr-description`, plus a filmmaking set for AI video creators —
+`hollywood-character` (believable character performance),
+`continuity-supervisor` (keeping subject, light, and motion continuous across
+clips), and `senior-editor` (pacing, sound effects, and music editing).
 
 ## Install
 
