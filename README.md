@@ -1,2 +1,146 @@
 # skillpack
-Package, validate, and share reusable skills for AI assistants.
+
+Scaffold, validate, list, install, and pack reusable **skills** for AI
+assistants.
+
+An AI assistant is only as capable as the instructions it has. A *skill* is a
+small, self-contained pack of instructions for one job — writing captions for
+short videos, drafting a pull-request description, reviewing a contract —
+written once, then reused across tools and shared with other people.
+skillpack is the small command-line tool that manages those packs: it creates
+them from a template, checks they are well-formed, installs them into a
+skills directory, and zips them up for sharing.
+
+Pure Python 3.10+, standard library only, no dependencies.
+
+## The skill format
+
+A skill is a folder. The folder name is the skill name, and it must contain a
+`SKILL.md` file:
+
+```
+video-captions/
+├── SKILL.md          # required: frontmatter + instructions
+└── examples/         # optional: supporting files the instructions reference
+    └── timing.csv
+```
+
+`SKILL.md` starts with YAML frontmatter, then the instructions in markdown:
+
+```markdown
+---
+name: video-captions
+description: Write timed captions for short vertical videos, synced to the voiceover.
+---
+
+# Video captions
+
+Use this skill when...
+
+## Instructions
+
+1. ...
+```
+
+Frontmatter fields:
+
+| Field         | Required | Meaning                                                        |
+| ------------- | -------- | -------------------------------------------------------------- |
+| `name`        | yes      | Skill name; must match the folder name.                        |
+| `description` | yes      | What the skill does and when an assistant should use it. This is what tools match against, so make it specific. |
+
+Any other files in the folder travel with the skill. Relative links and
+images in `SKILL.md` must point at files that exist in the folder —
+`skillpack validate` checks this.
+
+Two ready-made examples live in [`examples/`](examples/): `video-captions`
+and `pr-description`.
+
+## Install
+
+skillpack is not on PyPI yet. Install it from git:
+
+```bash
+pip install git+https://github.com/SaifullahFayyaz12300/skillpack.git
+```
+
+Or run it from a checkout without installing:
+
+```bash
+python -m skillpack.cli --help
+```
+
+## Usage
+
+### Create a new skill
+
+```bash
+skillpack init skills/my-skill
+```
+
+Creates `skills/my-skill/SKILL.md` from a template. Refuses to overwrite an
+existing folder.
+
+### Validate a skill
+
+```bash
+skillpack validate skills/my-skill
+# PASS  my-skill — What the skill does and when to use it.
+```
+
+Checks that `SKILL.md` exists, the frontmatter parses, `name` matches the
+folder name, `description` is present and non-trivial, and relative file
+references are not broken. Exit code is non-zero when validation fails, so it
+drops into CI as-is.
+
+### List skills
+
+```bash
+skillpack list skills/
+# my-skill — What the skill does and when to use it.
+# broken-one — INVALID: name 'other' does not match folder name 'broken-one'
+```
+
+### Install a skill
+
+```bash
+skillpack install skills/my-skill                 # into ~/.config/skills
+skillpack install skills/my-skill --target ./skills
+skillpack install my-skill.skillpack.zip          # archives work too
+```
+
+The skill is validated before installing. Existing skills are not overwritten
+unless you pass `--force`.
+
+### Pack a skill for sharing
+
+```bash
+skillpack pack skills/my-skill
+# packed: my-skill.skillpack.zip
+```
+
+Produces a `.skillpack.zip` archive containing the skill folder. Anyone with
+skillpack can install it with `skillpack install my-skill.skillpack.zip`.
+
+## Library use
+
+Everything the CLI does is importable:
+
+```python
+from skillpack import init_skill, validate_skill, list_skills, install_skill, pack_skill
+
+init_skill("skills/my-skill")
+result = validate_skill("skills/my-skill")
+print(result.ok, result.errors)
+pack_skill("skills/my-skill")
+```
+
+## Development
+
+```bash
+python -m pytest tests/
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
