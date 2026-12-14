@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, install, doctor, and pack reusable **skills** for AI
+Scaffold, validate, list, find, install, update, doctor, and pack reusable **skills** for AI
 assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -112,6 +112,7 @@ drops into CI as-is.
 skillpack list skills/
 # my-skill — What the skill does and when to use it.
 # broken-one — INVALID: name 'other' does not match folder name 'broken-one'
+skillpack list skills/ --json   # machine-readable, incl. recorded source
 ```
 
 ### Find skills on GitHub
@@ -140,6 +141,23 @@ skillpack install github:alice/pack@v1.2.0        # pin a branch/tag/commit
 The skill is validated before installing, wherever it came from. Installing
 a whole pack that contains several skills lists the choices instead of
 guessing. Existing skills are not overwritten unless you pass `--force`.
+
+Every install is recorded in `<skills-dir>/.skillpack-lock.json` — the exact
+source (local path, archive, or `github:` spec) and the skill's declared
+version — so you never have to remember where a skill came from.
+
+### Update installed skills
+
+```bash
+skillpack update                  # re-install everything recorded
+skillpack update my-skill         # just one
+skillpack update --target ./skills
+# updated: my-skill v1.3.0 (from github:alice/pack/skills/my-skill)
+```
+
+`update` re-installs from the lockfile source, overwriting the installed
+copy, and refreshes the recorded version. Skills installed before the
+lockfile existed are not recorded; reinstall them once to record them.
 
 ### Health-check a skills directory
 
@@ -175,6 +193,7 @@ Everything the CLI does is importable:
 
 ```python
 from skillpack import (doctor, find_skills, init_skill, install_from_github,
+                       read_lock, record_install,
                        install_skill, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")

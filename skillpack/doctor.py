@@ -18,7 +18,8 @@ from pathlib import Path
 from .validate import SKILL_FILENAME, ValidationResult, validate_skill
 
 # Files that legitimately live next to skill folders and are not stray.
-_IGNORED_FILES = {".DS_Store", "README.md", ".gitignore", ".gitkeep"}
+_IGNORED_FILES = {".DS_Store", "README.md", ".gitignore", ".gitkeep",
+                  ".skillpack-lock.json"}
 
 _TODO_RE = re.compile(r"\bTODO\b", re.IGNORECASE)
 

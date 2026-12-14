@@ -11,6 +11,7 @@ from . import __version__
 from .core import DEFAULT_SKILLS_DIR, SkillpackError, init_skill, install_skill, list_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
+from .lockfile import read_lock, record_install
 from .pack import ARCHIVE_SUFFIX, pack_skill, unpack_skill
 from .validate import validate_skill
 
@@ -36,6 +37,23 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 def _cmd_list(args: argparse.Namespace) -> int:
     skills = list_skills(args.directory)
+    if args.json:
+        lock = read_lock(args.directory)
+        print(json.dumps([
+            {
+                "name": skill.name,
+                "path": str(skill.path),
+                "ok": skill.result.ok,
+                "description": skill.description,
+                "version": skill.result.version,
+                "author": skill.result.author,
+                "source": lock[skill.name].source if skill.name in lock else None,
+                "errors": skill.result.errors,
+                "warnings": skill.result.warnings,
+            }
+            for skill in skills
+        ], indent=2))
+        return 0
     if not skills:
         print(f"no skills found in {args.directory}")
         return 0
@@ -62,18 +80,56 @@ def _cmd_find(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_install(args: argparse.Namespace) -> int:
-    if is_github_spec(args.source):
-        dest = install_from_github(args.source, args.target, force=args.force)
-        print(f"installed: {dest}")
-        return 0
-    source = Path(args.source)
-    if source.is_file() and source.name.endswith(ARCHIVE_SUFFIX):
-        dest = unpack_skill(source, args.target, force=args.force)
+def _install_from_source(source: str, target: str, force: bool) -> Path:
+    """Install from any supported source and record it in the lockfile."""
+    if is_github_spec(source):
+        dest = install_from_github(source, target, force=force)
+        recorded = source
     else:
-        dest = install_skill(source, args.target, force=args.force)
+        path = Path(source).expanduser()
+        if path.is_file() and path.name.endswith(ARCHIVE_SUFFIX):
+            dest = unpack_skill(path, target, force=force)
+        else:
+            dest = install_skill(path, target, force=force)
+        recorded = str(path.resolve())
+    record_install(target, dest.name, recorded,
+                   version=validate_skill(dest).version)
+    return dest
+
+
+def _cmd_install(args: argparse.Namespace) -> int:
+    dest = _install_from_source(args.source, args.target, force=args.force)
     print(f"installed: {dest}")
     return 0
+
+
+def _cmd_update(args: argparse.Namespace) -> int:
+    lock = read_lock(args.target)
+    if not lock:
+        raise SkillpackError(
+            f"no installs recorded in {args.target} — install a skill "
+            "first; installs are recorded in the lockfile from then on")
+    if args.name:
+        if args.name not in lock:
+            known = ", ".join(sorted(lock))
+            raise SkillpackError(
+                f"{args.name!r} is not in the lockfile (recorded: {known})")
+        names = [args.name]
+    else:
+        names = sorted(lock)
+    failures = 0
+    for name in names:
+        entry = lock[name]
+        try:
+            dest = _install_from_source(entry.source, args.target, force=True)
+        except SkillpackError as exc:
+            failures += 1
+            print(f"FAIL  {name}: {exc}", file=sys.stderr)
+            continue
+        version = validate_skill(dest).version
+        suffix = f" v{version}" if version else ""
+        print(f"updated: {name}{suffix} (from {entry.source})")
+    return 1 if failures else 0
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
@@ -108,7 +164,7 @@ def _cmd_pack(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, install, doctor, and pack reusable "
+        description="Scaffold, validate, list, find, install, update, doctor, and pack reusable "
         "skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -125,6 +181,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list = sub.add_parser("list", help="list skills in a directory")
     p_list.add_argument("directory", help="directory containing skill folders")
+    p_list.add_argument(
+        "--json", action="store_true",
+        help="machine-readable JSON, including recorded install source")
     p_list.set_defaults(func=_cmd_list)
 
     p_find = sub.add_parser("find", help="search GitHub for skill packs")
@@ -151,6 +210,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="overwrite an existing skill"
     )
     p_install.set_defaults(func=_cmd_install)
+
+    p_update = sub.add_parser(
+        "update",
+        help="re-install skills from their recorded lockfile source",
+    )
+    p_update.add_argument(
+        "name", nargs="?",
+        help="skill to update (default: every recorded skill)")
+    p_update.add_argument(
+        "--target",
+        default=str(DEFAULT_SKILLS_DIR),
+        help=f"skills directory to update in (default: {DEFAULT_SKILLS_DIR})",
+    )
+    p_update.set_defaults(func=_cmd_update)
 
     p_doctor = sub.add_parser(
         "doctor", help="health-check a whole skills directory"
