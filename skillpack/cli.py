@@ -17,8 +17,11 @@ from .validate import validate_skill
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
-    folder = init_skill(args.path, name=args.name)
+    folder = init_skill(args.path, name=args.name, from_skill=args.from_skill)
     print(f"created skill scaffold: {folder}")
+    if args.from_skill:
+        print(f"copied from {args.from_skill} — update the description and "
+              "body in SKILL.md so they describe the new skill, not the old one")
     print(f"edit {folder / 'SKILL.md'}, then run: skillpack validate {folder}")
     return 0
 
@@ -192,6 +195,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_init = sub.add_parser("init", help="scaffold a new skill folder")
     p_init.add_argument("path", help="folder to create, e.g. skills/my-skill")
     p_init.add_argument("--name", help="skill name (default: folder name)")
+    p_init.add_argument(
+        "--from", dest="from_skill", metavar="SKILL",
+        help="scaffold by copying an existing skill folder "
+             "(name rewritten, version reset to 0.1.0)")
     p_init.set_defaults(func=_cmd_init)
 
     p_validate = sub.add_parser("validate", help="validate a skill folder")

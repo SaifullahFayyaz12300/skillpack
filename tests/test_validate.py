@@ -67,3 +67,21 @@ def test_bundled_examples_are_valid():
     for example in sorted(EXAMPLES.iterdir()):
         result = validate_skill(example)
         assert result.ok, f"{example.name}: {result.errors}"
+
+
+def test_nonportable_name_warns(make_skill):
+    result = validate_skill(make_skill("My_Skill"))
+    assert result.ok  # warning, not error
+    assert any("not portable" in w for w in result.warnings)
+
+
+def test_todo_and_long_description_warn(make_skill):
+    result = validate_skill(make_skill(
+        "demo", description="TODO: " + "fill this in later. " * 20))
+    assert result.ok
+    assert any("TODO" in w for w in result.warnings)
+    assert any("matching" in w for w in result.warnings)
+
+
+def test_clean_skill_has_no_quality_warnings(make_skill):
+    assert validate_skill(make_skill("demo")).warnings == []

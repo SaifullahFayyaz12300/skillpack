@@ -94,6 +94,17 @@ skillpack init skills/my-skill
 Creates `skills/my-skill/SKILL.md` from a template. Refuses to overwrite an
 existing folder.
 
+Start from a skill that already works instead of a blank page:
+
+```bash
+skillpack init skills/my-new-skill --from skills/my-old-skill
+```
+
+Copies the whole folder (supporting files included, caches excluded),
+rewrites the frontmatter `name` to the new folder, and resets a declared
+`version` to `0.1.0` — then you edit the description and body to describe
+the new skill.
+
 ### Validate a skill
 
 ```bash
@@ -104,7 +115,10 @@ skillpack validate skills/my-skill
 Checks that `SKILL.md` exists, the frontmatter parses, `name` matches the
 folder name, `description` is present and non-trivial, and relative file
 references are not broken. Exit code is non-zero when validation fails, so it
-drops into CI as-is.
+drops into CI as-is. Quality problems warn without failing: a non-portable
+name (anything but lowercase letters, digits, and single hyphens), a
+description still containing `TODO`, one over 280 characters, or one in
+ALL CAPS.
 
 ### List skills
 

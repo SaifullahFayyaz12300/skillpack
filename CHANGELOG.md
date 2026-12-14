@@ -4,6 +4,24 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-14
+
+### Added
+
+- `skillpack init <path> --from <skill>` — scaffold a new skill by copying
+  one that already works: supporting files come along, caches
+  (`__pycache__`, `*.pyc`, `.DS_Store`, VCS dirs) do not, the frontmatter
+  `name` is rewritten to the new folder, and a declared `version` resets
+  to `0.1.0`. Refuses an invalid source skill. Library API:
+  `init_skill(..., from_skill=...)`.
+
+### Changed
+
+- `validate` quality warnings: non-portable names (not lowercase
+  letters/digits/single hyphens), descriptions still containing `TODO`,
+  descriptions over 280 characters, and ALL-CAPS descriptions warn without
+  failing validation.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

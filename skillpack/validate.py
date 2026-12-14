@@ -15,6 +15,10 @@ from .frontmatter import FrontmatterError, parse_frontmatter
 
 SKILL_FILENAME = "SKILL.md"
 MIN_DESCRIPTION_LENGTH = 20
+MAX_DESCRIPTION_LENGTH = 280
+
+#: Portable skill names: lowercase letters, digits, single hyphens.
+NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 
 #: Frontmatter fields skillpack understands. ``name``/``description`` are
 #: required; ``version``/``author`` are optional metadata. Anything else is
@@ -80,6 +84,12 @@ def validate_skill(path: str | Path) -> ValidationResult:
             result.errors.append(
                 f"name {name!r} does not match folder name {folder.name!r}"
             )
+        if not NAME_RE.match(name):
+            result.warnings.append(
+                f"name {name!r} is not portable — use lowercase letters, "
+                "digits, and single hyphens, starting with a letter "
+                "(e.g. 'video-captions')"
+            )
 
     description = fields.get("description", "").strip()
     if not description:
@@ -91,6 +101,18 @@ def validate_skill(path: str | Path) -> ValidationResult:
         )
     else:
         result.description = description
+        if "TODO" in description:
+            result.warnings.append(
+                "description still contains TODO — replace the scaffold "
+                "placeholder with what the skill does and when to use it")
+        if len(description) > MAX_DESCRIPTION_LENGTH:
+            result.warnings.append(
+                f"description is {len(description)} chars — over "
+                f"{MAX_DESCRIPTION_LENGTH} it stops working as a matching "
+                "signal; move detail into the body")
+        if description == description.upper() and any(c.isalpha() for c in description):
+            result.warnings.append(
+                "description is ALL CAPS — write it as a plain sentence")
 
     result.fields = dict(fields)
     for key in sorted(fields):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,11 +41,39 @@ class SkillpackError(Exception):
     """Raised for user-facing errors (refusals, missing paths, ...)."""
 
 
-def init_skill(path: str | Path, name: str | None = None) -> Path:
+_IGNORE_ON_COPY = shutil.ignore_patterns(
+    "__pycache__", "*.pyc", ".DS_Store", ".git", ".pytest_cache")
+
+
+def _rename_frontmatter(text: str, new_name: str) -> str:
+    """Rewrite name (and reset version) inside the frontmatter block only."""
+    lines = text.splitlines(keepends=True)
+    in_frontmatter = False
+    for i, line in enumerate(lines):
+        if line.strip() == "---":
+            if in_frontmatter:
+                break
+            in_frontmatter = True
+            continue
+        if not in_frontmatter:
+            continue
+        if re.match(r"name\s*:", line):
+            lines[i] = f"name: {new_name}\n"
+        elif re.match(r"version\s*:", line):
+            lines[i] = "version: 0.1.0\n"
+    return "".join(lines)
+
+
+def init_skill(path: str | Path, name: str | None = None,
+               from_skill: str | Path | None = None) -> Path:
     """Scaffold a new skill folder at *path*.
 
     The skill name defaults to the folder name. Refuses to overwrite an
-    existing folder. Returns the created folder path.
+    existing folder. With *from_skill*, scaffold by copying that existing
+    (valid) skill instead of the blank template: supporting files come
+    along, caches do not, the frontmatter name is rewritten to the new
+    folder name, and a declared version resets to 0.1.0 — the copy is a
+    new skill, not a new release of the old one. Returns the folder path.
     """
     folder = Path(path)
     if folder.exists():
@@ -54,6 +83,23 @@ def init_skill(path: str | Path, name: str | None = None) -> Path:
         raise SkillpackError(
             f"skill name {skill_name!r} must match folder name {folder.name!r}"
         )
+    if from_skill is not None:
+        source = Path(from_skill).expanduser()
+        result = validate_skill(source)
+        if not result.ok:
+            problems = "; ".join(result.errors)
+            raise SkillpackError(
+                f"refusing to scaffold from invalid skill {source}: {problems}")
+        if source.resolve() == folder.resolve():
+            raise SkillpackError("source and destination are the same folder")
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(source, folder, ignore=_IGNORE_ON_COPY)
+        skill_file = folder / SKILL_FILENAME
+        skill_file.write_text(
+            _rename_frontmatter(skill_file.read_text(encoding="utf-8"),
+                                skill_name),
+            encoding="utf-8")
+        return folder
     folder.mkdir(parents=True)
     title = skill_name.replace("-", " ").replace("_", " ").title()
     (folder / SKILL_FILENAME).write_text(

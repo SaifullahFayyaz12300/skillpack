@@ -71,3 +71,36 @@ def test_install_refuses_invalid_skill(tmp_path, make_skill):
     skill = make_skill("demo", name="wrong")
     with pytest.raises(SkillpackError, match="invalid skill"):
         install_skill(skill, tmp_path / "installed")
+
+
+def test_init_from_copies_and_renames(tmp_path, make_skill):
+    source = make_skill("demo")
+    (source / "guide.md").write_text("guide", encoding="utf-8")
+    (source / "__pycache__").mkdir()
+    (source / "__pycache__" / "x.pyc").write_bytes(b"junk")
+    folder = init_skill(tmp_path / "demo-two", from_skill=source)
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    assert "name: demo-two" in text
+    assert (folder / "guide.md").is_file()
+    assert not (folder / "__pycache__").exists()
+    assert validate_skill(folder).ok
+
+
+def test_init_from_resets_version(tmp_path):
+    source = tmp_path / "demo"
+    source.mkdir()
+    (source / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: A useful demo skill for testing.\n"
+        "version: 3.2.1\n---\n\n# Demo\n\nversion: keep-this-line\n",
+        encoding="utf-8")
+    folder = init_skill(tmp_path / "copy", from_skill=source)
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    assert "version: 0.1.0" in text
+    assert "version: keep-this-line" in text  # body untouched
+
+
+def test_init_from_refuses_invalid_source(tmp_path, make_skill):
+    source = make_skill("demo", name="wrong")
+    with pytest.raises(SkillpackError, match="invalid skill"):
+        init_skill(tmp_path / "copy", from_skill=source)
+    assert not (tmp_path / "copy").exists()

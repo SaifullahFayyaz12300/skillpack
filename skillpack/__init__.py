@@ -6,7 +6,7 @@ skillpack scaffolds, validates, lists, finds, installs, health-checks,
 packs, and inspects these folders so they can be shared and reused across AI tools.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
