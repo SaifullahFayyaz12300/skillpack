@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from . import __version__
 from .core import DEFAULT_SKILLS_DIR, SkillpackError, init_skill, install_skill, list_skills
+from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
 from .pack import ARCHIVE_SUFFIX, pack_skill, unpack_skill
 from .validate import validate_skill
@@ -74,6 +76,29 @@ def _cmd_install(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    report = doctor(args.directory)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for result in report.skills:
+            label = result.name or result.path.name
+            if result.version:
+                label += f" v{result.version}"
+            status = "OK  " if result.ok else "FAIL"
+            print(f"{status}  {label}")
+        for issue in report.issues:
+            tag = "FAIL" if issue.severity == "error" else "WARN"
+            print(f"{tag}  {issue.where}: {issue.message}")
+        summary = report.to_dict()["summary"]
+        print(
+            f"doctor: {summary['valid']}/{summary['skills']} skills valid, "
+            f"{summary['errors']} error(s), {summary['warnings']} warning(s) "
+            f"in {report.directory}"
+        )
+    return 0 if report.healthy(strict=args.strict) else 1
+
+
 def _cmd_pack(args: argparse.Namespace) -> int:
     archive = pack_skill(args.path, output=args.output)
     print(f"packed: {archive}")
@@ -83,7 +108,7 @@ def _cmd_pack(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, install, and pack reusable "
+        description="Scaffold, validate, list, find, install, doctor, and pack reusable "
         "skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -126,6 +151,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--force", action="store_true", help="overwrite an existing skill"
     )
     p_install.set_defaults(func=_cmd_install)
+
+    p_doctor = sub.add_parser(
+        "doctor", help="health-check a whole skills directory"
+    )
+    p_doctor.add_argument(
+        "directory",
+        nargs="?",
+        default=str(DEFAULT_SKILLS_DIR),
+        help=f"skills directory to check (default: {DEFAULT_SKILLS_DIR})",
+    )
+    p_doctor.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report"
+    )
+    p_doctor.add_argument(
+        "--strict", action="store_true",
+        help="exit non-zero on warnings too (for CI)",
+    )
+    p_doctor.set_defaults(func=_cmd_doctor)
 
     p_pack = sub.add_parser("pack", help="zip a skill folder into an archive")
     p_pack.add_argument("path", help="skill folder to pack")

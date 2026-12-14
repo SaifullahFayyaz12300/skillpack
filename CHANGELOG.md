@@ -4,6 +4,21 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-14
+
+### Added
+
+- `skillpack doctor [directory]` — health-check a whole skills directory:
+  invalid skills, duplicate names, identical descriptions (unroutable),
+  unfinished scaffold TODOs, stray files, broken symlinks, and a missing
+  or empty directory, with a summary line and CI-friendly exit codes.
+  `--json` for a machine-readable report, `--strict` to fail on warnings.
+  Library API: `doctor`, `DoctorReport`, `DoctorIssue`.
+- Optional frontmatter fields `version` (MAJOR.MINOR.PATCH) and `author`,
+  exposed on `ValidationResult` and shown by `doctor`. `validate` now
+  warns on unknown frontmatter fields and malformed versions instead of
+  silently ignoring typos.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

@@ -16,6 +16,14 @@ from .frontmatter import FrontmatterError, parse_frontmatter
 SKILL_FILENAME = "SKILL.md"
 MIN_DESCRIPTION_LENGTH = 20
 
+#: Frontmatter fields skillpack understands. ``name``/``description`` are
+#: required; ``version``/``author`` are optional metadata. Anything else is
+#: warned about (not rejected) so a typo like ``descripton:`` is visible
+#: instead of silently doing nothing.
+KNOWN_FIELDS = frozenset({"name", "description", "version", "author"})
+
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+
 # Markdown inline links/images: [text](target) and ![alt](target).
 _LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
@@ -29,6 +37,9 @@ class ValidationResult:
     warnings: list[str] = field(default_factory=list)
     name: str | None = None
     description: str | None = None
+    version: str | None = None
+    author: str | None = None
+    fields: dict[str, str] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -80,6 +91,27 @@ def validate_skill(path: str | Path) -> ValidationResult:
         )
     else:
         result.description = description
+
+    result.fields = dict(fields)
+    for key in sorted(fields):
+        if key not in KNOWN_FIELDS:
+            result.warnings.append(
+                f"unknown frontmatter field {key!r} — known fields are "
+                + ", ".join(sorted(KNOWN_FIELDS))
+            )
+    version = fields.get("version", "").strip()
+    if version:
+        result.version = version
+        if not _VERSION_RE.match(version):
+            result.warnings.append(
+                f"version {version!r} is not MAJOR.MINOR.PATCH "
+                "(e.g. 1.2.0) — tools may not be able to compare it"
+            )
+    author = fields.get("author", "").strip()
+    if author:
+        result.author = author
+    elif "author" in fields:
+        result.warnings.append("frontmatter 'author' field is empty")
 
     if not body.strip():
         result.warnings.append("SKILL.md body is empty — add instructions")

@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, install, and pack reusable **skills** for AI
+Scaffold, validate, list, find, install, doctor, and pack reusable **skills** for AI
 assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -48,6 +48,11 @@ Frontmatter fields:
 | ------------- | -------- | -------------------------------------------------------------- |
 | `name`        | yes      | Skill name; must match the folder name.                        |
 | `description` | yes      | What the skill does and when an assistant should use it. This is what tools match against, so make it specific. |
+| `version`     | no       | Skill version, `MAJOR.MINOR.PATCH` (e.g. `1.2.0`). Shown by `doctor`. |
+| `author`      | no       | Who wrote the skill. |
+
+Unknown fields are warned about by `validate` (a typo like `descripton:`
+should be visible, not silently ignored), but they do not fail validation.
 
 Any other files in the folder travel with the skill. Relative links and
 images in `SKILL.md` must point at files that exist in the folder —
@@ -136,6 +141,24 @@ The skill is validated before installing, wherever it came from. Installing
 a whole pack that contains several skills lists the choices instead of
 guessing. Existing skills are not overwritten unless you pass `--force`.
 
+### Health-check a skills directory
+
+```bash
+skillpack doctor ~/.config/skills        # default directory if omitted
+skillpack doctor skills/ --json          # machine-readable report
+skillpack doctor skills/ --strict        # warnings fail too (for CI)
+# OK    video-captions v1.2.0
+# FAIL  broken-one: name 'other' does not match folder name 'broken-one'
+# doctor: 1/2 skills valid, 1 error(s), 0 warning(s) in skills
+```
+
+`validate` checks one skill; `doctor` checks the directory an assistant
+actually loads from. It reports invalid skills, duplicate names,
+identical descriptions (routers match on description, so duplicates are
+unroutable), unfinished scaffold TODOs, stray files, broken symlinks,
+and a missing or empty directory. Exit code is non-zero when there are
+errors, so it drops into CI or a startup check.
+
 ### Pack a skill for sharing
 
 ```bash
@@ -151,11 +174,13 @@ skillpack can install it with `skillpack install my-skill.skillpack.zip`.
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (find_skills, init_skill, install_from_github,
+from skillpack import (doctor, find_skills, init_skill, install_from_github,
                        install_skill, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
+report = doctor("~/.config/skills")   # health-check a whole directory
+print(report.ok, report.to_dict()["summary"])
 print(result.ok, result.errors)
 pack_skill("skills/my-skill")
 install_from_github("github:alice/pack/skills/demo")
