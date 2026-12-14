@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, install, update, doctor, and pack reusable **skills** for AI
+Scaffold, validate, list, find, install, update, doctor, pack, and inspect reusable **skills** for AI
 assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -184,15 +184,34 @@ skillpack pack skills/my-skill
 # packed: my-skill.skillpack.zip
 ```
 
-Produces a `.skillpack.zip` archive containing the skill folder. Anyone with
-skillpack can install it with `skillpack install my-skill.skillpack.zip`.
+Produces a `.skillpack.zip` archive containing the skill folder, and prints
+its SHA-256. Packing is reproducible — sorted entries, fixed timestamps and
+permissions, caches excluded — so the same folder always packs to identical
+bytes and the checksum verifies. Anyone with skillpack can install it with
+`skillpack install my-skill.skillpack.zip`.
+
+### Inspect an archive before installing
+
+```bash
+skillpack inspect my-skill.skillpack.zip
+# my-skill v1.2.0 by Ada
+#   What the skill does...
+#   my-skill/SKILL.md  (1234 bytes)
+#   1 file(s), 1234 bytes unpacked
+#   sha256: abc123...
+skillpack inspect my-skill.skillpack.zip --json
+```
+
+Shows the skill's identity, every file, and the SHA-256 — and validates the
+archive shape — without installing anything. Check what you were sent first.
 
 ## Library use
 
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (doctor, find_skills, init_skill, install_from_github,
+from skillpack import (doctor, find_skills, init_skill, inspect_archive,
+                       install_from_github,
                        read_lock, record_install,
                        install_skill, list_skills, pack_skill, validate_skill)
 

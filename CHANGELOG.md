@@ -4,6 +4,25 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-14
+
+### Added
+
+- `skillpack inspect <archive> [--json]` — see exactly what a
+  `.skillpack.zip` contains before installing it: skill name, version,
+  author, description, every file with its size, and the archive's
+  SHA-256. Validates the archive shape (safe paths, one top-level folder,
+  parseable `SKILL.md` whose name matches) without touching disk.
+  Library API: `inspect_archive`, `ArchiveInfo`, `archive_sha256`.
+- `skillpack pack` now prints the archive's SHA-256 for sharing.
+
+### Changed
+
+- `pack` is reproducible: entries are sorted, timestamps fixed to the zip
+  epoch, permissions fixed, and caches (`__pycache__`, `*.pyc`,
+  `.DS_Store`, VCS dirs) are excluded — the same skill folder always
+  packs to byte-identical output, so checksums actually verify.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

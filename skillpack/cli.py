@@ -12,7 +12,7 @@ from .core import DEFAULT_SKILLS_DIR, SkillpackError, init_skill, install_skill,
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
 from .lockfile import read_lock, record_install
-from .pack import ARCHIVE_SUFFIX, pack_skill, unpack_skill
+from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .validate import validate_skill
 
 
@@ -158,13 +158,32 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 def _cmd_pack(args: argparse.Namespace) -> int:
     archive = pack_skill(args.path, output=args.output)
     print(f"packed: {archive}")
+    print(f"sha256: {archive_sha256(archive)}")
+    return 0
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    info = inspect_archive(args.archive)
+    if args.json:
+        print(json.dumps(info.to_dict(), indent=2))
+        return 0
+    label = info.name + (f" v{info.version}" if info.version else "")
+    if info.author:
+        label += f" by {info.author}"
+    print(label)
+    if info.description:
+        print(f"  {info.description}")
+    for name, size in info.files:
+        print(f"  {name}  ({size} bytes)")
+    print(f"  {len(info.files)} file(s), {info.total_size} bytes unpacked")
+    print(f"  sha256: {info.sha256}")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, install, update, doctor, and pack reusable "
+        description="Scaffold, validate, list, find, install, update, doctor, pack, and inspect reusable "
         "skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -249,6 +268,13 @@ def build_parser() -> argparse.ArgumentParser:
         "-o", "--output", help="archive path (default: <name>.skillpack.zip)"
     )
     p_pack.set_defaults(func=_cmd_pack)
+
+    p_inspect = sub.add_parser(
+        "inspect", help="show what a .skillpack.zip contains, without installing")
+    p_inspect.add_argument("archive", help=".skillpack.zip archive to inspect")
+    p_inspect.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_inspect.set_defaults(func=_cmd_inspect)
 
     return parser
 
