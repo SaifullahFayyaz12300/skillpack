@@ -8,12 +8,14 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, install_skill, list_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
 from .lockfile import read_lock, record_install
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
+from .registry import build_index, registry_path, search, write_index
 from .validate import validate_skill
 
 
@@ -204,11 +206,51 @@ def _cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_search(args: argparse.Namespace) -> int:
+    query = " ".join(args.query)
+    directory = args.directory or str(default_skills_dir())
+    results = search(query, directory=directory, index=args.index,
+                     limit=args.limit)
+    if args.json:
+        print(json.dumps([entry.to_dict() for entry in results], indent=2))
+        return 0
+    if not results:
+        print(f"no skills matching {query!r} in {directory} or the "
+              "registry index — try `skillpack find` to search GitHub")
+        return 0
+    for entry in results:
+        label = entry.name + (f" v{entry.version}" if entry.version else "")
+        if entry.installed:
+            label += " (installed)"
+        print(label)
+        print(f"  {entry.description}")
+        if entry.tags:
+            print(f"  tags: {', '.join(entry.tags)}")
+        if entry.install_hint:
+            print(f"  {entry.install_hint}")
+    return 0
+
+
+def _cmd_registry_build(args: argparse.Namespace) -> int:
+    entries = build_index(args.directory, source_prefix=args.source_prefix)
+    output = write_index(entries, args.output or registry_path())
+    print(f"indexed {len(entries)} skill(s) from {args.directory} -> {output}")
+    print("search it with: skillpack search <words>")
+    return 0
+
+
+def _cmd_completion(args: argparse.Namespace) -> int:
+    # Generated from a fresh parser so the script always matches this CLI,
+    # including the completion subcommand itself.
+    print(generate_completion(args.shell, build_parser()), end="")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, install, update, doctor, pack, inspect, and configure reusable "
-        "skills for AI assistants.",
+        description="Scaffold, validate, list, find, search, install, update, doctor, pack, inspect, configure, and "
+        "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -313,6 +355,51 @@ def build_parser() -> argparse.ArgumentParser:
     p_config.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_config.set_defaults(func=_cmd_config)
+
+    p_search = sub.add_parser(
+        "search",
+        help="search installed skills and the local registry index")
+    p_search.add_argument("query", nargs="+", help="words to search for")
+    p_search.add_argument(
+        "--directory",
+        help="skills directory to include as installed (default: "
+             "configured skills directory)")
+    p_search.add_argument(
+        "--index", metavar="FILE",
+        help="registry index JSON to search (default: "
+             "~/.config/skillpack/registry.json if it exists)")
+    p_search.add_argument(
+        "--limit", type=int, default=20,
+        help="maximum results (default: 20)")
+    p_search.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_search.set_defaults(func=_cmd_search)
+
+    p_registry = sub.add_parser(
+        "registry", help="build a local registry index for `search`")
+    registry_sub = p_registry.add_subparsers(
+        dest="registry_command", required=True)
+    p_registry_build = registry_sub.add_parser(
+        "build", help="index every skill in a directory")
+    p_registry_build.add_argument(
+        "directory", help="directory containing skill folders")
+    p_registry_build.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="index file to write (default: "
+             "~/.config/skillpack/registry.json)")
+    p_registry_build.add_argument(
+        "--source-prefix", metavar="PREFIX",
+        help="record sources as PREFIX/<folder>, e.g. "
+             "github:owner/repo/skills, so others can install from "
+             "the index")
+    p_registry_build.set_defaults(func=_cmd_registry_build)
+
+    p_completion = sub.add_parser(
+        "completion", help="print a shell completion script")
+    p_completion.add_argument(
+        "shell", choices=SUPPORTED_SHELLS,
+        help="shell to generate completions for")
+    p_completion.set_defaults(func=_cmd_completion)
 
     return parser
 

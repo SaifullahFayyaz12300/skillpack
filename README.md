@@ -1,7 +1,7 @@
 # skillpack
 
-Scaffold, validate, list, find, install, update, doctor, pack, inspect, and configure reusable **skills** for AI
-assistants.
+Scaffold, validate, list, find, search, install, update, doctor, pack, inspect, configure, and generate shell
+completions for reusable **skills** for AI assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
 small, self-contained pack of instructions for one job — writing captions for
@@ -241,14 +241,81 @@ Resolution order: `$SKILLPACK_SKILLS_DIR` wins, then the config file
 built-in default `~/.config/skills`. `~` and `$VAR` references in the
 value are expanded.
 
+### Search your skills and registry
+
+```bash
+skillpack search video budget
+# credit-saver (installed)
+#   Spend fewer generation credits per finished shot.
+# thumbnail-design
+#   One promise per thumbnail, checked at phone size.
+#   skillpack install github:owner/filmmaking-skills/skills/thumbnail-design
+```
+
+`find` searches GitHub; `search` searches what is already within
+reach — the skills in your skills directory plus a local **registry
+index**, a plain JSON file of skills you curate (name, description,
+optional `source`/`version`/`author`/`tags`). Every word must match
+somewhere; name matches rank above tag matches, which rank above
+description matches. Installed skills are marked and shadow index
+entries of the same name. `--json` for machines, `--index FILE` for a
+specific index (default `~/.config/skillpack/registry.json`, or
+`$SKILLPACK_REGISTRY`).
+
+Build an index from any folder of skills and share the file — no
+server involved:
+
+```bash
+skillpack registry build skills/ --source-prefix github:owner/repo/skills
+```
+
+Sources are recorded as `github:owner/repo/skills/<folder>`, so anyone
+with the index can install straight from a search result. Invalid
+skills refuse the build instead of being silently dropped.
+
+### Shell completion
+
+```bash
+skillpack completion bash   # or zsh, or fish — prints the script
+```
+
+The script is generated from the CLI itself, so it always matches the
+installed version: subcommands complete in first position, each
+subcommand's options complete after it, and file/directory arguments
+fall back to filename completion. Regenerate it after upgrading.
+
+bash — add to `~/.bashrc`:
+
+```bash
+eval "$(skillpack completion bash)"
+```
+
+zsh — save it as `_skillpack` somewhere on your `$fpath` (before
+`compinit` runs in `~/.zshrc`):
+
+```bash
+mkdir -p ~/.zsh/completions
+skillpack completion zsh > ~/.zsh/completions/_skillpack
+# in ~/.zshrc, before compinit:
+#   fpath=(~/.zsh/completions $fpath)
+#   autoload -Uz compinit && compinit
+```
+
+fish — drop it in the completions directory:
+
+```bash
+skillpack completion fish > ~/.config/fish/completions/skillpack.fish
+```
+
 ## Library use
 
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (doctor, find_skills, init_skill, inspect_archive,
+from skillpack import (build_index, doctor, find_skills, generate_completion,
+                       init_skill, inspect_archive,
                        install_from_github,
-                       read_lock, record_install,
+                       read_lock, record_install, search,
                        install_skill, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")
