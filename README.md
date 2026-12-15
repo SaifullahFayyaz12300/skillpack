@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, install, update, doctor, pack, and inspect reusable **skills** for AI
+Scaffold, validate, list, find, install, update, doctor, pack, inspect, and configure reusable **skills** for AI
 assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -127,6 +127,7 @@ skillpack list skills/
 # my-skill — What the skill does and when to use it.
 # broken-one — INVALID: name 'other' does not match folder name 'broken-one'
 skillpack list skills/ --json   # machine-readable, incl. recorded source
+skillpack list                  # configured skills directory (see config)
 ```
 
 ### Find skills on GitHub
@@ -218,6 +219,27 @@ skillpack inspect my-skill.skillpack.zip --json
 
 Shows the skill's identity, every file, and the SHA-256 — and validates the
 archive shape — without installing anything. Check what you were sent first.
+
+### Configure the default skills directory
+
+```bash
+skillpack config                          # where skills live by default, and why
+skillpack config --set-skills-dir ~/my-skills
+skillpack config --json
+```
+
+`install`, `update`, `doctor`, and `list` use the configured directory
+when you don't pass one. It is stored in
+`~/.config/skillpack/config.toml`:
+
+```toml
+skills_dir = "~/my-skills"
+```
+
+Resolution order: `$SKILLPACK_SKILLS_DIR` wins, then the config file
+(`$SKILLPACK_CONFIG` and `$XDG_CONFIG_HOME` are honoured), then the
+built-in default `~/.config/skills`. `~` and `$VAR` references in the
+value are expanded.
 
 ## Library use
 

@@ -4,6 +4,28 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- Config file for the default skills directory:
+  `~/.config/skillpack/config.toml` with `skills_dir = "~/my-skills"`.
+  `skillpack config` shows the effective directory and where it came
+  from (`--json` for machines); `skillpack config --set-skills-dir PATH`
+  writes it, preserving other lines. Resolution order:
+  `$SKILLPACK_SKILLS_DIR`, then the config file
+  (`$SKILLPACK_CONFIG` / `$XDG_CONFIG_HOME` honoured), then
+  `~/.config/skills`. `~` and `$VAR` in the value expand; unknown keys
+  are ignored; a malformed `skills_dir` fails loudly instead of silently
+  installing into the wrong directory. Library API: `load_config`,
+  `default_skills_dir`, `set_skills_dir`, `config_path`, `Config`.
+
+### Changed
+
+- `install`, `update`, and `doctor` now default to the configured skills
+  directory, and `list`'s directory argument is optional for the same
+  reason. Passing a directory explicitly still wins, as before.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added

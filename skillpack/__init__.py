@@ -3,11 +3,12 @@
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lists, finds, installs, health-checks,
-packs, and inspects these folders so they can be shared and reused across AI tools.
+packs, inspects, and configures these folders so they can be shared and reused across AI tools.
 """
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
+from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
 from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .frontmatter import FrontmatterError, parse_frontmatter
@@ -19,6 +20,7 @@ from .validate import ValidationResult, validate_skill
 
 __all__ = [
     "ArchiveInfo",
+    "Config",
     "DoctorIssue",
     "DoctorReport",
     "FrontmatterError",
@@ -31,6 +33,10 @@ __all__ = [
     "ValidationResult",
     "__version__",
     "archive_sha256",
+    "config_path",
+    "default_skills_dir",
+    "load_config",
+    "set_skills_dir",
     "doctor",
     "inspect_archive",
     "init_skill",

@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .core import DEFAULT_SKILLS_DIR, SkillpackError, init_skill, install_skill, list_skills
+from .config import default_skills_dir, load_config, set_skills_dir
+from .core import SkillpackError, init_skill, install_skill, list_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
 from .lockfile import read_lock, record_install
@@ -39,6 +40,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
+    args.directory = args.directory or str(default_skills_dir())
     skills = list_skills(args.directory)
     if args.json:
         lock = read_lock(args.directory)
@@ -101,12 +103,14 @@ def _install_from_source(source: str, target: str, force: bool) -> Path:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
+    args.target = args.target or str(default_skills_dir())
     dest = _install_from_source(args.source, args.target, force=args.force)
     print(f"installed: {dest}")
     return 0
 
 
 def _cmd_update(args: argparse.Namespace) -> int:
+    args.target = args.target or str(default_skills_dir())
     lock = read_lock(args.target)
     if not lock:
         raise SkillpackError(
@@ -136,6 +140,7 @@ def _cmd_update(args: argparse.Namespace) -> int:
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
+    args.directory = args.directory or str(default_skills_dir())
     report = doctor(args.directory)
     if args.json:
         print(json.dumps(report.to_dict(), indent=2))
@@ -183,10 +188,26 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_config(args: argparse.Namespace) -> int:
+    config = (set_skills_dir(args.set_skills_dir)
+              if args.set_skills_dir else load_config())
+    if args.json:
+        print(json.dumps(config.to_dict(), indent=2))
+        return 0
+    print(f"config file: {config.config_path}"
+          + ("" if config.config_exists else " (does not exist yet)"))
+    print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
+    if config.skills_dir_source == "env":
+        print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
+    print("install, update, doctor, and list use this directory "
+          "when none is given")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, install, update, doctor, pack, and inspect reusable "
+        description="Scaffold, validate, list, find, install, update, doctor, pack, inspect, and configure reusable "
         "skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -206,7 +227,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_validate.set_defaults(func=_cmd_validate)
 
     p_list = sub.add_parser("list", help="list skills in a directory")
-    p_list.add_argument("directory", help="directory containing skill folders")
+    p_list.add_argument("directory", nargs="?", help="directory containing skill folders (default: configured skills directory)")
     p_list.add_argument(
         "--json", action="store_true",
         help="machine-readable JSON, including recorded install source")
@@ -229,8 +250,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_install.add_argument(
         "--target",
-        default=str(DEFAULT_SKILLS_DIR),
-        help=f"skills directory to install into (default: {DEFAULT_SKILLS_DIR})",
+        help="skills directory to install into (default: configured "
+             "skills directory, see `skillpack config`)",
     )
     p_install.add_argument(
         "--force", action="store_true", help="overwrite an existing skill"
@@ -246,8 +267,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="skill to update (default: every recorded skill)")
     p_update.add_argument(
         "--target",
-        default=str(DEFAULT_SKILLS_DIR),
-        help=f"skills directory to update in (default: {DEFAULT_SKILLS_DIR})",
+        help="skills directory to update in (default: configured "
+             "skills directory, see `skillpack config`)",
     )
     p_update.set_defaults(func=_cmd_update)
 
@@ -257,8 +278,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_doctor.add_argument(
         "directory",
         nargs="?",
-        default=str(DEFAULT_SKILLS_DIR),
-        help=f"skills directory to check (default: {DEFAULT_SKILLS_DIR})",
+        help="skills directory to check (default: configured "
+             "skills directory, see `skillpack config`)",
     )
     p_doctor.add_argument(
         "--json", action="store_true", help="machine-readable JSON report"
@@ -282,6 +303,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_inspect.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_inspect.set_defaults(func=_cmd_inspect)
+
+    p_config = sub.add_parser(
+        "config", help="show or set the default skills directory")
+    p_config.add_argument(
+        "--set-skills-dir", metavar="PATH",
+        help="write skills_dir to the config file; install, update, "
+             "doctor, and list then use it by default")
+    p_config.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_config.set_defaults(func=_cmd_config)
 
     return parser
 
