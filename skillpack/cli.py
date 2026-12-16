@@ -10,10 +10,10 @@ from pathlib import Path
 from . import __version__
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
-from .core import SkillpackError, init_skill, install_skill, list_skills
+from .core import SkillpackError, init_skill, install_skill, list_skills, remove_skill
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
-from .lockfile import read_lock, record_install
+from .lockfile import forget_install, read_lock, record_install
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import build_index, registry_path, search, write_index
 from .validate import validate_skill
@@ -30,15 +30,39 @@ def _cmd_init(args: argparse.Namespace) -> int:
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
-    result = validate_skill(args.path)
-    for warning in result.warnings:
-        print(f"WARN  {warning}")
-    if result.ok:
-        print(f"PASS  {result.name} — {result.description}")
-        return 0
-    for error in result.errors:
-        print(f"FAIL  {error}")
-    return 1
+    """Validate one or more skill folders.
+
+    --strict promotes warnings (unknown frontmatter fields, TODO or
+    over-long descriptions, non-portable names) to failures, so CI can
+    hold a library to the full standard. --json emits one object per
+    path for tooling. Exit code is 0 only when every path passes.
+    """
+    rows = []
+    all_ok = True
+    for path in args.paths:
+        result = validate_skill(path)
+        passed = result.ok and not (args.strict and result.warnings)
+        all_ok = all_ok and passed
+        rows.append({
+            "path": str(path), "name": result.name, "ok": passed,
+            "strict": bool(args.strict), "description": result.description,
+            "version": result.version, "author": result.author,
+            "errors": result.errors, "warnings": result.warnings,
+        })
+        if not args.json:
+            for warning in result.warnings:
+                label = "FAIL" if args.strict else "WARN"
+                print(f"{label}  {path}: {warning}")
+            if passed:
+                print(f"PASS  {result.name} — {result.description}")
+            for error in result.errors:
+                print(f"FAIL  {path}: {error}")
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    elif len(rows) > 1:
+        print(f"{sum(r['ok'] for r in rows)}/{len(rows)} skills valid"
+              + (" (strict)" if args.strict else ""))
+    return 0 if all_ok else 1
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
@@ -141,6 +165,52 @@ def _cmd_update(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def _cmd_remove(args: argparse.Namespace) -> int:
+    """Remove installed skills and forget their lockfile entries.
+
+    A name whose folder is already gone but whose lockfile entry
+    remains is cleaned up too — otherwise `update` would resurrect a
+    skill the user deleted by hand. --dry-run reports without
+    deleting; exit code is non-zero if any name failed, but the rest
+    are still processed.
+    """
+    target = args.target or str(default_skills_dir())
+    lock = read_lock(target)
+    rows = []
+    failures = 0
+    for name in args.names:
+        row = {"name": name, "removed": False, "dry_run": bool(args.dry_run),
+               "path": str(Path(target).expanduser() / name),
+               "source": lock[name].source if name in lock else None,
+               "error": None}
+        try:
+            try:
+                remove_skill(name, target, dry_run=args.dry_run)
+            except SkillpackError:
+                if name not in lock or (Path(target).expanduser() / name).exists():
+                    raise
+                row["path"] = None  # folder already gone; lock entry only
+            if not args.dry_run:
+                forget_install(target, name)
+            row["removed"] = True
+        except SkillpackError as exc:
+            failures += 1
+            row["error"] = str(exc)
+        rows.append(row)
+        if not args.json:
+            verb = "would remove" if args.dry_run else "removed"
+            if row["error"]:
+                print(f"FAIL  {name}: {row['error']}", file=sys.stderr)
+            elif row["path"] is None:
+                print(f"{verb}: {name} (lockfile entry only, folder already gone)")
+            else:
+                suffix = f" (was from {row['source']})" if row["source"] else ""
+                print(f"{verb}: {name}{suffix}")
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    return 1 if failures else 0
+
+
 def _cmd_doctor(args: argparse.Namespace) -> int:
     args.directory = args.directory or str(default_skills_dir())
     report = doctor(args.directory)
@@ -201,7 +271,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, doctor, and list use this directory "
+    print("install, update, remove, doctor, and list use this directory "
           "when none is given")
     return 0
 
@@ -249,7 +319,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, doctor, pack, inspect, configure, and "
+        description="Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -265,7 +335,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.set_defaults(func=_cmd_init)
 
     p_validate = sub.add_parser("validate", help="validate a skill folder")
-    p_validate.add_argument("path", help="skill folder to check")
+    p_validate.add_argument("paths", nargs="+", metavar="PATH",
+                            help="skill folder(s) to check")
+    p_validate.add_argument("--strict", action="store_true",
+                            help="treat warnings as failures (for CI)")
+    p_validate.add_argument("--json", action="store_true",
+                            help="machine-readable JSON, one object per path")
     p_validate.set_defaults(func=_cmd_validate)
 
     p_list = sub.add_parser("list", help="list skills in a directory")
@@ -313,6 +388,23 @@ def build_parser() -> argparse.ArgumentParser:
              "skills directory, see `skillpack config`)",
     )
     p_update.set_defaults(func=_cmd_update)
+
+    p_remove = sub.add_parser(
+        "remove",
+        help="remove installed skills and their lockfile entries")
+    p_remove.add_argument(
+        "names", nargs="+", metavar="NAME",
+        help="installed skill name(s) to remove")
+    p_remove.add_argument(
+        "--target",
+        help="skills directory to remove from (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_remove.add_argument(
+        "--dry-run", action="store_true",
+        help="show what would be removed without deleting anything")
+    p_remove.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_remove.set_defaults(func=_cmd_remove)
 
     p_doctor = sub.add_parser(
         "doctor", help="health-check a whole skills directory"

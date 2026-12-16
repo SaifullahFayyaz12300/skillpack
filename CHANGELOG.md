@@ -4,6 +4,27 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- `skillpack remove NAME [NAME...] [--target DIR] [--dry-run] [--json]`
+  — the missing half of the install lifecycle: delete an installed
+  skill's folder and forget its lockfile entry, so `update` cannot
+  resurrect it. Leftover lockfile entries whose folder was deleted by
+  hand are cleaned up too. Only a folder directly inside the skills
+  directory containing a `SKILL.md` is deleted — paths, symlinks, and
+  unrelated folders are refused, while a broken skill can still be
+  removed. Library API: `remove_skill`, `forget_install`.
+- `skillpack validate PATH [PATH...] [--strict] [--json]` — validate
+  a whole library in one call with a `n/m skills valid` summary.
+  `--strict` promotes warnings (unknown frontmatter fields, TODO or
+  over-long descriptions, non-portable names, empty body) to
+  failures, so CI can hold skills to the full standard; `--json`
+  emits one object per path (name, ok, errors, warnings, version,
+  author) for tooling. Single-path output is unchanged apart from
+  the path prefix on WARN/FAIL lines.
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

@@ -169,3 +169,40 @@ def install_skill(
     dest_root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(src, dest)
     return dest
+
+
+def remove_skill(
+    name: str,
+    target_dir: str | Path = DEFAULT_SKILLS_DIR,
+    dry_run: bool = False,
+) -> Path:
+    """Remove the installed skill *name* from *target_dir*.
+
+    Only a folder directly inside *target_dir* that contains a
+    ``SKILL.md`` is removed — a name with path separators, a symlink, or
+    an unrelated folder is refused, so a typo cannot delete arbitrary
+    directories. An invalid skill (bad frontmatter) can still be
+    removed: cleaning up a broken install is exactly when removal is
+    needed. With *dry_run*, nothing is deleted and the folder that
+    would be removed is returned. The lockfile entry is the caller's
+    to forget (see ``skillpack.lockfile.forget_install``).
+    """
+    if not name or name in {".", ".."} or Path(name).name != name:
+        raise SkillpackError(
+            f"{name!r} is not a skill name — pass the folder name of an "
+            "installed skill, not a path")
+    root = Path(target_dir).expanduser()
+    dest = root / name
+    if dest.is_symlink():
+        raise SkillpackError(
+            f"{dest} is a symlink — remove the link yourself so the "
+            "target it points at is never deleted by mistake")
+    if not dest.is_dir():
+        raise SkillpackError(f"no installed skill {name!r} in {root}")
+    if not (dest / SKILL_FILENAME).is_file():
+        raise SkillpackError(
+            f"{dest} has no {SKILL_FILENAME} — refusing to delete a "
+            "folder that is not a skill")
+    if not dry_run:
+        shutil.rmtree(dest)
+    return dest

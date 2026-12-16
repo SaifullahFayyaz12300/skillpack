@@ -3,19 +3,19 @@
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lists, finds, installs, health-checks,
-packs, inspects, configures, and searches these folders (installed skills plus a
+packs, inspects, configures, removes, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
-from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills
+from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills, remove_skill
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .frontmatter import FrontmatterError, parse_frontmatter
-from .lockfile import LOCK_FILENAME, LockEntry, read_lock, record_install
+from .lockfile import LOCK_FILENAME, LockEntry, forget_install, read_lock, record_install
 from .github import GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
@@ -49,6 +49,7 @@ __all__ = [
     "init_skill",
     "install_skill",
     "find_skills",
+    "forget_install",
     "generate_completion",
     "install_from_github",
     "list_skills",
@@ -56,6 +57,7 @@ __all__ = [
     "parse_github_source",
     "read_lock",
     "record_install",
+    "remove_skill",
     "registry_path",
     "pack_skill",
     "parse_frontmatter",

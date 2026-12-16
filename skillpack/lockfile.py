@@ -121,3 +121,18 @@ def record_install(
     entries[name] = entry
     _write_lock(target_dir, entries)
     return entry
+
+
+def forget_install(target_dir: str | Path, name: str) -> bool:
+    """Drop the recorded install of *name*, if any.
+
+    Returns True when an entry was removed. Used by
+    ``skillpack remove`` so the lockfile never points at a skill that
+    is no longer installed (which would make ``update`` resurrect it).
+    """
+    entries = read_lock(target_dir)
+    if name not in entries:
+        return False
+    del entries[name]
+    _write_lock(target_dir, entries)
+    return True

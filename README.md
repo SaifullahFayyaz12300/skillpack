@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, search, install, update, doctor, pack, inspect, configure, and generate shell
+Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, configure, and generate shell
 completions for reusable **skills** for AI assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -108,7 +108,9 @@ the new skill.
 ### Validate a skill
 
 ```bash
-skillpack validate skills/my-skill
+skillpack validate skills/my-skill          # one skill
+skillpack validate skills/* --strict        # whole library, warnings fail (CI)
+skillpack validate skills/* --json          # machine-readable, one object per path
 # PASS  my-skill — What the skill does and when to use it.
 ```
 
@@ -174,6 +176,23 @@ skillpack update --target ./skills
 copy, and refreshes the recorded version. Skills installed before the
 lockfile existed are not recorded; reinstall them once to record them.
 
+### Remove installed skills
+
+```bash
+skillpack remove my-skill               # folder + lockfile entry
+skillpack remove old-one other-one      # several at once
+skillpack remove my-skill --dry-run     # show, delete nothing
+skillpack remove my-skill --json        # machine-readable report
+# removed: my-skill (was from github:alice/pack/skills/my-skill)
+```
+
+`remove` deletes the installed folder and forgets its lockfile entry, so
+`update` cannot resurrect it later. A leftover lockfile entry whose folder
+was already deleted by hand is cleaned up the same way. Only a folder
+directly inside the skills directory that contains a `SKILL.md` is ever
+deleted — paths, symlinks, and unrelated folders are refused — but a broken
+skill can still be removed, since that is exactly when removal is needed.
+
 ### Health-check a skills directory
 
 ```bash
@@ -228,7 +247,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `doctor`, and `list` use the configured directory
+`install`, `update`, `remove`, `doctor`, and `list` use the configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
 

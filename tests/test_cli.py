@@ -40,3 +40,31 @@ def test_cli_install_and_pack(tmp_path, capsys, make_skill):
     # Second install without --force fails cleanly.
     assert main(["install", str(archive), "--target", str(target)]) == 1
     assert "already exists" in capsys.readouterr().err
+
+
+def test_cli_validate_strict_promotes_warnings(tmp_path, capsys):
+    from conftest import write_skill
+
+    skill = write_skill(tmp_path / "warned")
+    text = (skill / "SKILL.md").read_text()
+    (skill / "SKILL.md").write_text(
+        text.replace("---\n\n", "descripton: typo field\n---\n\n", 1))
+    assert main(["validate", str(skill)]) == 0
+    assert "WARN" in capsys.readouterr().out
+    assert main(["validate", "--strict", str(skill)]) == 1
+    assert "FAIL" in capsys.readouterr().out
+
+
+def test_cli_validate_many_and_json(tmp_path, capsys):
+    import json
+
+    from conftest import write_skill
+
+    good = write_skill(tmp_path / "good")
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    assert main(["validate", str(good), str(bad)]) == 1
+    assert "1/2 skills valid" in capsys.readouterr().out
+    assert main(["validate", "--json", str(good)]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["name"] == "good" and rows[0]["ok"] is True
