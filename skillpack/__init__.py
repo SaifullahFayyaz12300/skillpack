@@ -3,17 +3,18 @@
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lists, finds, installs, health-checks,
-packs, inspects, exports, imports, configures, removes, and searches these folders (installed skills plus a
+packs, inspects, diffs, exports, imports, configures, removes, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
 from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills, remove_skill
+from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, read_lock, record_install
@@ -27,9 +28,12 @@ __all__ = [
     "ArchiveInfo",
     "BundleSkill",
     "Config",
+    "DiffResult",
     "DoctorIssue",
     "DoctorReport",
     "ExportResult",
+    "FileDiff",
+    "FrontmatterChange",
     "FrontmatterError",
     "GitHubSource",
     "ImportResult",
@@ -48,6 +52,7 @@ __all__ = [
     "default_skills_dir",
     "load_config",
     "set_skills_dir",
+    "diff_skills",
     "doctor",
     "export_bundle",
     "inspect_archive",

@@ -12,6 +12,7 @@ from .bundle import export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, install_skill, list_skills, remove_skill
+from .diff import diff_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
 from .lockfile import forget_install, read_lock, record_install
@@ -261,6 +262,59 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diff(args: argparse.Namespace) -> int:
+    """Compare two skills (folders or .skillpack.zip archives).
+
+    Exit codes follow diff(1): 0 when identical, 1 when they differ,
+    2 when the comparison could not be made (missing path, unsafe or
+    malformed archive) — so scripts can tell "changed" from "broken".
+    """
+    try:
+        result = diff_skills(args.left, args.right)
+    except SkillpackError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return 0 if result.identical else 1
+    if result.identical:
+        print(f"identical: {result.left} and {result.right} "
+              f"({len(result.unchanged)} file(s))")
+        return 0
+    print(f"diff: {result.left} -> {result.right}")
+    if result.frontmatter_changes:
+        print("frontmatter:")
+        for change in result.frontmatter_changes:
+            left = change.left if change.left is not None else "(none)"
+            right = change.right if change.right is not None else "(none)"
+            print(f"  {change.field}: {left} -> {right}")
+    for label, error in (("left", result.left_frontmatter_error),
+                         ("right", result.right_frontmatter_error)):
+        if error:
+            print(f"WARN  {label} SKILL.md frontmatter: {error}")
+    for file in result.files:
+        if file.status == "added":
+            print(f"added: {file.path} ({file.right_size} bytes, "
+                  f"sha256: {file.right_sha256})")
+        elif file.status == "removed":
+            print(f"removed: {file.path} ({file.left_size} bytes, "
+                  f"sha256: {file.left_sha256})")
+        elif file.binary:
+            print(f"changed: {file.path} (binary, {file.left_size} -> "
+                  f"{file.right_size} bytes, sha256: {file.left_sha256} "
+                  f"-> {file.right_sha256})")
+        else:
+            print(f"changed: {file.path} ({file.left_size} -> "
+                  f"{file.right_size} bytes)")
+        if file.diff:
+            print(file.diff)
+    summary = result.to_dict()["summary"]
+    print(f"summary: {summary['added']} added, {summary['removed']} "
+          f"removed, {summary['changed']} changed, "
+          f"{summary['unchanged']} unchanged")
+    return 1
+
+
 def _cmd_config(args: argparse.Namespace) -> int:
     config = (set_skills_dir(args.set_skills_dir)
               if args.set_skills_dir else load_config())
@@ -356,7 +410,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, export, import, configure, and "
+        description="Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -474,6 +528,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_inspect.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_inspect.set_defaults(func=_cmd_inspect)
+
+
+    p_diff = sub.add_parser(
+        "diff",
+        help="compare two skills (folders or .skillpack.zip archives) "
+             "file by file")
+    p_diff.add_argument(
+        "left", help="skill folder or .skillpack.zip archive")
+    p_diff.add_argument(
+        "right", help="skill folder or .skillpack.zip archive to "
+                      "compare against")
+    p_diff.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_diff.set_defaults(func=_cmd_diff)
 
     p_config = sub.add_parser(
         "config", help="show or set the default skills directory")

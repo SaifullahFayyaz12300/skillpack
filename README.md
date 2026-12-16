@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, export, import, configure, and
+Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, diff, export, import, configure, and
 generate shell completions for reusable **skills** for AI assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -239,6 +239,40 @@ skillpack inspect my-skill.skillpack.zip --json
 Shows the skill's identity, every file, and the SHA-256 — and validates the
 archive shape — without installing anything. Check what you were sent first.
 
+### Compare two skills
+
+```bash
+skillpack diff skills/my-skill skills/my-skill-new      # folder vs folder
+skillpack diff skills/my-skill my-skill.skillpack.zip   # folder vs archive
+skillpack diff old.skillpack.zip new.skillpack.zip --json
+# diff: skills/my-skill -> my-skill.skillpack.zip
+# frontmatter:
+#   version: 1.0.0 -> 1.1.0
+#   description: Old routing description. -> New routing description.
+# added: examples/new.txt (128 bytes, sha256: abc123...)
+# removed: examples/old.txt (64 bytes, sha256: def456...)
+# changed: SKILL.md (900 -> 940 bytes)
+# --- a/SKILL.md
+# +++ b/SKILL.md
+# @@ ... @@
+# changed: image.png (binary, 1024 -> 2048 bytes, sha256: ... -> ...)
+# summary: 1 added, 1 removed, 2 changed, 3 unchanged
+```
+
+`inspect` shows what one archive contains; `diff` answers what changed
+between the copy you have and the one you are about to install. Each
+side is a skill folder or a `.skillpack.zip` archive (its top-level
+folder is stripped, so a folder and its own archive compare identical).
+Text files get a unified diff, bounded to 200 lines per file with the
+truncation counted; binary files are reported by size and SHA-256.
+Caches and VCS folders are ignored, as in `pack`. Frontmatter
+`name`/`version`/`description` changes are called out first, and
+neither side has to be a valid skill — a missing or broken `SKILL.md`
+is itself a difference. Exit codes follow `diff(1)`: `0` identical,
+`1` different, `2` when the comparison could not be made (missing
+path, unsafe archive), so scripts and CI can tell "changed" from
+"broken". `--json` emits the full machine-readable report.
+
 ### Back up or move the whole library
 
 ```bash
@@ -363,7 +397,7 @@ skillpack completion fish > ~/.config/fish/completions/skillpack.fish
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (build_index, doctor, export_bundle, find_skills,
+from skillpack import (build_index, diff_skills, doctor, export_bundle, find_skills,
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
@@ -376,6 +410,8 @@ report = doctor("~/.config/skills")   # health-check a whole directory
 print(report.ok, report.to_dict()["summary"])
 print(result.ok, result.errors)
 pack_skill("skills/my-skill")
+changes = diff_skills("skills/my-skill", "my-skill.skillpack.zip")
+print(changes.identical, changes.frontmatter_changes)
 install_from_github("github:alice/pack/skills/demo")
 ```
 

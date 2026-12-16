@@ -4,6 +4,31 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-16
+
+### Added
+
+- `skillpack diff LEFT RIGHT [--json]` — compare two skills file by
+  file before installing an update or accepting a shared copy. Each
+  side is a skill folder or a `.skillpack.zip` archive made by `pack`
+  (the archive's top-level folder is stripped, so a folder and its own
+  archive compare identical; folder-vs-folder, folder-vs-archive, and
+  archive-vs-archive all work). Files are reported as added, removed,
+  or changed — caches and VCS folders ignored, as in `pack` — with a
+  bounded unified diff (200 lines per file, truncation counted) for
+  text files and size + SHA-256 for binary files, and `SKILL.md`
+  frontmatter `name`/`version`/`description` changes called out
+  separately so a version bump or rewritten routing description is
+  visible at a glance. Neither side must be a valid skill: a missing
+  or broken `SKILL.md` is itself reported as a difference. Exit codes
+  follow `diff(1)`: 0 identical, 1 different, 2 when the comparison
+  could not be made (missing path, non-zip file, unsafe or
+  multi-skill archive, symlink), so scripts can tell "changed" from
+  "broken". `--json` emits the full report (summary counts,
+  frontmatter changes, per-file status/sizes/hashes/diffs, unchanged
+  list). Library API: `diff_skills`, `DiffResult`, `FileDiff`,
+  `FrontmatterChange`.
+
 ## [0.11.0] - 2026-12-16
 
 ### Added
