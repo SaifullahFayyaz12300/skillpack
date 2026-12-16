@@ -4,6 +4,28 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-16
+
+### Added
+
+- `skillpack export ARCHIVE [--directory DIR] [--json]` and
+  `skillpack import ARCHIVE [--target DIR] [--force] [--json]` —
+  back up or move a whole skills directory as one deterministic zip
+  (sorted entries, fixed timestamps/permissions like `pack`, caches
+  and VCS folders excluded). Export includes only valid skill folders
+  (invalid ones are skipped and reported, never silently dropped),
+  the `.skillpack-lock.json` entries for the exported skills, and an
+  embedded `skillpack-bundle.json` manifest listing each skill's
+  name, version, and recorded source; it prints the archive SHA-256.
+  Import is all-or-nothing: absolute/traversing/backslash paths,
+  symlinks, duplicate entries, a manifest that disagrees with the
+  folders inside, any invalid skill, or (without `--force`) any
+  already-installed skill refuses the whole bundle before anything
+  is installed. Lockfile entries for the imported skills are
+  restored and merged with the target's existing entries, so
+  `update` keeps working after a move. Library API: `export_bundle`,
+  `import_bundle`, `BundleSkill`, `ExportResult`, `ImportResult`.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added

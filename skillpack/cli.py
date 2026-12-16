@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .bundle import export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, install_skill, list_skills, remove_skill
@@ -271,7 +272,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, remove, doctor, and list use this directory "
+    print("install, update, remove, doctor, list, export, and import use "
+          "this directory "
           "when none is given")
     return 0
 
@@ -309,6 +311,41 @@ def _cmd_registry_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export(args: argparse.Namespace) -> int:
+    directory = args.directory or str(default_skills_dir())
+    result = export_bundle(args.archive, directory)
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return 0
+    for skipped in result.skipped:
+        print(f"WARN  skipped invalid folder {skipped['name']}: "
+              + "; ".join(skipped["errors"]), file=sys.stderr)
+    print(f"exported {len(result.skills)} skill(s) from {directory} "
+          f"-> {result.archive}")
+    for skill in result.skills:
+        label = skill.name + (f" v{skill.version}" if skill.version else "")
+        print(f"  {label}" + (f" (from {skill.source})" if skill.source else ""))
+    if result.lockfile_included:
+        print("  lockfile entries included")
+    print(f"sha256: {result.sha256}")
+    return 0
+
+
+def _cmd_import(args: argparse.Namespace) -> int:
+    target = args.target or str(default_skills_dir())
+    result = import_bundle(args.archive, target, force=args.force)
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return 0
+    for skill, dest in zip(result.skills, result.installed):
+        label = skill.name + (f" v{skill.version}" if skill.version else "")
+        print(f"imported: {label} -> {dest}")
+    if result.lockfile_restored:
+        print("lockfile entries restored: "
+              + ", ".join(result.lockfile_restored))
+    return 0
+
+
 def _cmd_completion(args: argparse.Namespace) -> int:
     # Generated from a fresh parser so the script always matches this CLI,
     # including the completion subcommand itself.
@@ -319,7 +356,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, configure, and "
+        description="Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -485,6 +522,33 @@ def build_parser() -> argparse.ArgumentParser:
              "github:owner/repo/skills, so others can install from "
              "the index")
     p_registry_build.set_defaults(func=_cmd_registry_build)
+
+    p_export = sub.add_parser(
+        "export",
+        help="back up a whole skills directory as one deterministic zip")
+    p_export.add_argument("archive", help="bundle zip to write (must not exist)")
+    p_export.add_argument(
+        "--directory",
+        help="skills directory to export (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_export.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_export.set_defaults(func=_cmd_export)
+
+    p_import = sub.add_parser(
+        "import",
+        help="restore a bundle made by `skillpack export`")
+    p_import.add_argument("archive", help="bundle zip to import")
+    p_import.add_argument(
+        "--target",
+        help="skills directory to import into (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_import.add_argument(
+        "--force", action="store_true",
+        help="overwrite skills that are already installed")
+    p_import.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_import.set_defaults(func=_cmd_import)
 
     p_completion = sub.add_parser(
         "completion", help="print a shell completion script")

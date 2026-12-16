@@ -1,7 +1,7 @@
 # skillpack
 
-Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, configure, and generate shell
-completions for reusable **skills** for AI assistants.
+Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, export, import, configure, and
+generate shell completions for reusable **skills** for AI assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
 small, self-contained pack of instructions for one job — writing captions for
@@ -239,6 +239,37 @@ skillpack inspect my-skill.skillpack.zip --json
 Shows the skill's identity, every file, and the SHA-256 — and validates the
 archive shape — without installing anything. Check what you were sent first.
 
+### Back up or move the whole library
+
+```bash
+skillpack export my-skills-backup.zip              # configured skills directory
+skillpack export backup.zip --directory ./skills --json
+# exported 12 skill(s) from ./skills -> backup.zip
+# sha256: abc123...
+skillpack import my-skills-backup.zip              # into the configured directory
+skillpack import backup.zip --target ./skills --force --json
+# imported: video-captions v1.2.0 -> ./skills/video-captions
+# lockfile entries restored: video-captions
+```
+
+`pack` shares one skill; `export`/`import` move the whole library —
+a new machine, a backup before experimenting, a library handed to a
+teammate. The bundle is one deterministic zip (sorted entries, fixed
+timestamps and permissions, caches excluded, so the same directory
+always exports to identical bytes) containing every valid skill
+folder, the lockfile entries for those skills, and a
+`skillpack-bundle.json` manifest listing each skill's name, version,
+and recorded source. Invalid folders are skipped and reported, never
+silently dropped, and export refuses to overwrite an existing archive.
+
+Import is all-or-nothing: unsafe paths (absolute, `..`, backslashes),
+symlinks, a manifest that disagrees with the folders inside, any
+invalid skill, or — without `--force` — any skill that is already
+installed refuses the whole bundle before anything is installed, so a
+bad backup can never half-restore over a working library. Restored
+lockfile entries merge with the target's existing ones, so
+`skillpack update` keeps working after the move.
+
 ### Configure the default skills directory
 
 ```bash
@@ -247,7 +278,8 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `remove`, `doctor`, and `list` use the configured directory
+`install`, `update`, `remove`, `doctor`, `list`, `export`, and `import` use the
+configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
 
@@ -331,8 +363,9 @@ skillpack completion fish > ~/.config/fish/completions/skillpack.fish
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (build_index, doctor, find_skills, generate_completion,
-                       init_skill, inspect_archive,
+from skillpack import (build_index, doctor, export_bundle, find_skills,
+                       generate_completion, import_bundle, init_skill,
+                       inspect_archive,
                        install_from_github,
                        read_lock, record_install, search,
                        install_skill, list_skills, pack_skill, validate_skill)
