@@ -16,6 +16,7 @@ from .diff import diff_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
 from .lockfile import forget_install, read_lock, record_install
+from .outdated import check_outdated
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import build_index, registry_path, search, write_index
 from .validate import validate_skill
@@ -165,6 +166,49 @@ def _cmd_update(args: argparse.Namespace) -> int:
         suffix = f" v{version}" if version else ""
         print(f"updated: {name}{suffix} (from {entry.source})")
     return 1 if failures else 0
+
+
+def _cmd_outdated(args: argparse.Namespace) -> int:
+    """Report newer versions available, updating nothing.
+
+    Exit code is 1 when any skill is outdated (so CI/startup checks
+    can gate on it) and 0 otherwise — missing/unknown entries are
+    reported but do not fail the check.
+    """
+    directory = args.directory or str(default_skills_dir())
+    report = check_outdated(directory, index=args.index)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if report.any_outdated else 0
+    if not report.entries:
+        print(f"no skills found in {directory}")
+        return 0
+    for entry in report.entries:
+        installed = (f" v{entry.installed_version}"
+                     if entry.installed_version else "")
+        detail = f" — {entry.detail}" if entry.detail else ""
+        if entry.status == "outdated":
+            hint = (f"; run: skillpack update {entry.name}"
+                    if entry.source else "")
+            print(f"{'OUTDATED':<8}  {entry.name} "
+                  f"{entry.installed_version} -> {entry.available_version} "
+                  f"(from {entry.checked_via}{hint}){detail}")
+        elif entry.status == "up-to-date":
+            print(f"{'OK':<8}  {entry.name}{installed}{detail}")
+        elif entry.status == "ahead":
+            print(f"{'AHEAD':<8}  {entry.name}{installed} "
+                  f"(available v{entry.available_version} "
+                  f"from {entry.checked_via}){detail}")
+        else:
+            label = entry.status.upper()
+            print(f"{label:<8}  {entry.name}{installed}{detail}")
+    summary = report.summary
+    print(f"summary: {summary['total']} skill(s) checked, "
+          f"{summary['outdated']} outdated, "
+          f"{summary['up-to-date']} up-to-date, {summary['ahead']} ahead, "
+          f"{summary['unknown']} unknown, {summary['missing']} missing, "
+          f"{summary['unrecorded']} unrecorded")
+    return 1 if report.any_outdated else 0
 
 
 def _cmd_remove(args: argparse.Namespace) -> int:
@@ -326,9 +370,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, remove, doctor, list, export, and import use "
-          "this directory "
-          "when none is given")
+    print("install, update, outdated, remove, doctor, list, export, and "
+          "import use this directory when none is given")
     return 0
 
 
@@ -410,7 +453,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, list, find, search, install, update, check for outdated skills, remove, doctor, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -480,6 +523,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_update.set_defaults(func=_cmd_update)
 
+    p_outdated = sub.add_parser(
+        "outdated",
+        help="report which installed skills have a newer version "
+             "available, without updating anything")
+    p_outdated.add_argument(
+        "directory", nargs="?",
+        help="skills directory to check (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_outdated.add_argument(
+        "--index", metavar="FILE",
+        help="registry index JSON to check versions against (default: "
+             "~/.config/skillpack/registry.json if it exists)")
+    p_outdated.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_outdated.set_defaults(func=_cmd_outdated)
+
     p_remove = sub.add_parser(
         "remove",
         help="remove installed skills and their lockfile entries")
@@ -548,7 +607,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_config.add_argument(
         "--set-skills-dir", metavar="PATH",
         help="write skills_dir to the config file; install, update, "
-             "doctor, and list then use it by default")
+             "outdated, doctor, and list then use it by default")
     p_config.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_config.set_defaults(func=_cmd_config)

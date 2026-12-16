@@ -4,6 +4,37 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-16
+
+### Added
+
+- `skillpack outdated [DIRECTORY] [--index FILE] [--json]` — report
+  which installed skills have a newer version available, without
+  updating (or writing) anything, so `update` stops being a blind
+  re-install. Installed skills are the folders in the directory
+  union the lockfile entries; the installed version is the folder's
+  frontmatter version, or the lockfile's when the folder is gone.
+  The available version is the highest of two offline candidates:
+  the recorded local source re-read (a source folder's current
+  version, or a `.skillpack.zip` archive's via `inspect`), and the
+  registry index entry of the same name (`--index FILE` must exist
+  and parse; the default registry is used only when it exists).
+  GitHub sources are never fetched — the registry is the offline
+  way to know their latest version. Statuses: `outdated`,
+  `up-to-date`, `ahead`, `unknown` (missing/unparseable version,
+  source gone or unreadable, GitHub source with no registry entry —
+  always with the reason), `missing` (lockfile entry, folder gone),
+  and `unrecorded` (folder with no lockfile entry and no comparison
+  possible; when the registry does allow one, the comparison status
+  wins and the detail notes the missing record). Version comparison
+  is numeric dotted parts with an optional leading `v`, missing
+  parts counting as 0 (`1.2` == `1.2.0`, `1.10` > `1.9`), and
+  prerelease/build suffixes ignored for ordering. Exit code is 1
+  when any skill is outdated and 0 otherwise (missing/unknown do
+  not fail), for CI and startup checks; `--json` emits the full
+  report with per-status summary counts. Library API:
+  `check_outdated`, `OutdatedEntry`, `OutdatedReport`.
+
 ## [0.12.0] - 2026-12-16
 
 ### Added

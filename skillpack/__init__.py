@@ -2,13 +2,14 @@
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lists, finds, installs, health-checks,
-packs, inspects, diffs, exports, imports, configures, removes, and searches these folders (installed skills plus a
+skillpack scaffolds, validates, lists, finds, installs, updates, checks
+for outdated skills, health-checks, packs, inspects, diffs, exports,
+imports, configures, removes, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"
 
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
@@ -18,6 +19,7 @@ from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, read_lock, record_install
+from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
@@ -39,6 +41,8 @@ __all__ = [
     "ImportResult",
     "LOCK_FILENAME",
     "LockEntry",
+    "OutdatedEntry",
+    "OutdatedReport",
     "SUPPORTED_SHELLS",
     "RegistryEntry",
     "RepoResult",
@@ -48,6 +52,7 @@ __all__ = [
     "__version__",
     "archive_sha256",
     "build_index",
+    "check_outdated",
     "config_path",
     "default_skills_dir",
     "load_config",

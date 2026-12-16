@@ -1,6 +1,7 @@
 # skillpack
 
-Scaffold, validate, list, find, search, install, update, remove, doctor, pack, inspect, diff, export, import, configure, and
+Scaffold, validate, list, find, search, install, update, check for outdated
+skills, remove, doctor, pack, inspect, diff, export, import, configure, and
 generate shell completions for reusable **skills** for AI assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
@@ -176,6 +177,34 @@ skillpack update --target ./skills
 copy, and refreshes the recorded version. Skills installed before the
 lockfile existed are not recorded; reinstall them once to record them.
 
+### Check for updates
+
+```bash
+skillpack outdated                # configured skills directory
+skillpack outdated ./skills --index registry.json
+skillpack outdated --json         # machine-readable report
+# OUTDATED  credit-saver 1.0.0 -> 1.2.0 (from registry; run: skillpack update credit-saver)
+# OK        video-captions v1.2.0
+# UNKNOWN   thumbnail-design v0.9.0 — installed from GitHub, which outdated does not fetch — add it to a registry index to check it
+# summary: 3 skill(s) checked, 1 outdated, 1 up-to-date, 0 ahead, 1 unknown, 0 missing, 0 unrecorded
+```
+
+`update` re-installs blindly; `outdated` answers first — is there
+anything newer to update *to*? — and changes nothing on disk. The
+available version comes from re-reading the recorded local source (a
+folder's current `version`, or a `.skillpack.zip` archive's) and from
+the registry index entry of the same name (`--index FILE`, or the
+default registry when it exists); when both know one, the highest is
+reported. GitHub sources are never fetched — the registry is the
+offline way to know their latest version, so a GitHub-installed skill
+with no registry entry reports `UNKNOWN` rather than guessing. Other
+statuses: `AHEAD` (installed is newer than anything known),
+`MISSING` (lockfile entry whose folder is gone), and `UNRECORDED`
+(folder with no lockfile entry and no registry comparison possible;
+reinstall once to record it). Exit code is `1` when any skill is
+outdated and `0` otherwise — `UNKNOWN`/`MISSING` are reported but do
+not fail the check — so it drops into CI or a startup check as-is.
+
 ### Remove installed skills
 
 ```bash
@@ -312,8 +341,8 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `remove`, `doctor`, `list`, `export`, and `import` use the
-configured directory
+`install`, `update`, `outdated`, `remove`, `doctor`, `list`, `export`, and
+`import` use the configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
 
@@ -397,7 +426,7 @@ skillpack completion fish > ~/.config/fish/completions/skillpack.fish
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (build_index, diff_skills, doctor, export_bundle, find_skills,
+from skillpack import (build_index, check_outdated, diff_skills, doctor, export_bundle, find_skills,
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
@@ -410,6 +439,8 @@ report = doctor("~/.config/skills")   # health-check a whole directory
 print(report.ok, report.to_dict()["summary"])
 print(result.ok, result.errors)
 pack_skill("skills/my-skill")
+freshness = check_outdated("~/.config/skills")  # newer versions available?
+print(freshness.any_outdated, freshness.summary)
 changes = diff_skills("skills/my-skill", "my-skill.skillpack.zip")
 print(changes.identical, changes.frontmatter_changes)
 install_from_github("github:alice/pack/skills/demo")
