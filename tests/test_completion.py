@@ -8,7 +8,7 @@ from skillpack.completion import collect_commands
 
 EXPECTED_COMMANDS = [
     "init", "validate", "list", "show", "find", "install", "update", "rename",
-    "doctor", "pack", "inspect", "config", "completion",
+    "doctor", "audit", "graph", "pack", "inspect", "config", "completion",
 ]
 
 KEY_OPTIONS = [
@@ -109,4 +109,4 @@ def test_generation_follows_the_parser():
 
 def test_public_api_and_version():
     assert SUPPORTED_SHELLS == ("bash", "zsh", "fish")
-    assert __version__ == "0.18.0"
+    assert __version__ == "0.19.0"

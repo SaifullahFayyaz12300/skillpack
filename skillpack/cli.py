@@ -16,6 +16,7 @@ from .core import SkillpackError, init_skill, install_skill, list_skills, remove
 from .diff import diff_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
+from .graph import skill_graph
 from .lint import lint_skills
 from .lockfile import forget_install, read_lock, record_install
 from .outdated import check_outdated
@@ -453,6 +454,64 @@ def _cmd_audit(args: argparse.Namespace) -> int:
     return 0 if report.healthy(strict=args.strict) else 1
 
 
+def _cmd_graph(args: argparse.Namespace) -> int:
+    """Show how the skills in a directory reference each other.
+
+    A reference is a whole-token mention of a distinctive (hyphen,
+    underscore, or digit) skill name in a SKILL.md body or a
+    supporting .md file — plain mentions, backticks, and relative
+    links all count — while a single-plain-word name (``studio``)
+    counts only in backticks or as a relative link, never as bare
+    prose. Self-references are ignored. The report lists each
+    skill's outgoing references and referenced-by count, orphans
+    (no references either way), hubs (most referenced), reference
+    cycles, and broken references (markdown links to a sibling
+    skill folder that does not exist). Exit code is 1 when a broken
+    reference is found and 0 otherwise; cycles are listed but do
+    not fail by default — skills cross-referencing each other is
+    normal — unless --strict gates on them for CI. Invalid skills
+    are shown with their errors but do not affect the exit code;
+    that gate is `audit`.
+    """
+    args.directory = args.directory or str(default_skills_dir())
+    report = skill_graph(args.directory)
+    if args.json:
+        print(json.dumps({**report.to_dict(),
+                          "strict": bool(args.strict),
+                          "passed": report.healthy(strict=args.strict)},
+                         indent=2))
+        return 0 if report.healthy(strict=args.strict) else 1
+    if not report.skills:
+        print(f"no skills found in {report.directory}")
+        return 0
+    for skill in report.skills:
+        status = "OK  " if skill.valid else "FAIL"
+        refs = ", ".join(skill.references) if skill.references else "-"
+        print(f"{status}  {skill.name} -> {refs} "
+              f"(referenced by {skill.incoming})")
+        for error in skill.errors:
+            print(f"      {error}")
+    if report.hubs:
+        hubs = ", ".join(f"{s.name} ({s.incoming})" for s in report.hubs)
+        print(f"hubs: {hubs}")
+    if report.orphans:
+        print("orphans: " + ", ".join(s.name for s in report.orphans))
+    for cycle in report.cycles:
+        print("cycle: " + " -> ".join(cycle + cycle[:1]))
+    for broken in report.broken_references:
+        print(f"broken: {broken.source} links to missing skill "
+              f"{broken.target!r} (in {', '.join(broken.files)})")
+    summary = report.summary
+    print(f"graph: {summary['skills']} skill(s), "
+          f"{summary['edges']} reference(s), "
+          f"{summary['orphans']} orphan(s), "
+          f"{summary['cycles']} cycle(s), "
+          f"{summary['broken_references']} broken reference(s) "
+          f"in {report.directory}"
+          + (" (strict)" if args.strict else ""))
+    return 0 if report.healthy(strict=args.strict) else 1
+
+
 def _cmd_lint(args: argparse.Namespace) -> int:
     """Lint skill content: links in supporting files, placeholders,
     description trigger, heading structure, orphan templates.
@@ -574,8 +633,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, outdated, show, rename, remove, doctor, list, export, and "
-          "import use this directory when none is given")
+    print("install, update, outdated, show, rename, remove, doctor, audit, graph, "
+          "list, export, and import use this directory when none is given")
     return 0
 
 
@@ -657,7 +716,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -860,6 +919,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--json", action="store_true",
                          help="machine-readable JSON report")
     p_audit.set_defaults(func=_cmd_audit)
+
+    p_graph = sub.add_parser(
+        "graph",
+        help="show how skills reference each other: outgoing and "
+             "referenced-by counts, orphans, hubs, cycles, and "
+             "broken links to missing sibling skills "
+             "(exit 1 on a broken reference; --strict also "
+             "fails on cycles)")
+    p_graph.add_argument(
+        "directory", nargs="?",
+        help="skills directory to graph (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_graph.add_argument("--strict", action="store_true",
+                         help="exit non-zero on reference cycles too "
+                              "(for CI)")
+    p_graph.add_argument("--json", action="store_true",
+                         help="machine-readable JSON report")
+    p_graph.set_defaults(func=_cmd_graph)
 
     p_pack = sub.add_parser("pack", help="zip a skill folder into an archive")
     p_pack.add_argument("path", help="skill folder to pack")

@@ -4,6 +4,40 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.0] - 2026-12-17
+
+### Added
+
+- `skillpack graph [DIR] [--strict] [--json]` — the reference
+  graph of a skills directory, read-only: which skills point at
+  which, so hubs, orphans, and loops stop being invisible. Per
+  skill, outgoing references and referenced-by count; plus orphan
+  skills (no references in either direction), hub skills (most
+  referenced, ties included), reference cycles (deterministic
+  DFS, each listed once), and broken references. A reference is
+  defined exactly: the scanned text is each skill's `SKILL.md`
+  body (frontmatter excluded) plus supporting `.md` files; a
+  distinctive name (hyphen, underscore, or digit, e.g.
+  `credit-saver`) counts on any whole-token mention — plain text,
+  backticks, or a relative link — while a single-plain-word name
+  (`studio`, `pacing`) counts only in backticks or as a relative
+  link, never as bare prose. Self-references are ignored.
+  Broken references are reported only for a markdown link to
+  exactly a sibling skill folder (`../missing-skill/` or
+  `../missing-skill/SKILL.md`) that does not exist; backticked
+  hyphenated names matching no skill are deliberately not
+  reported, since in real libraries they are usually style ids,
+  flags, or file names and flagging them would be mostly false
+  positives. Exit 1 on a broken reference; cycles are listed but
+  exit 0 by default (skills cross-referencing each other is
+  normal) unless `--strict` gates on them. Invalid skills are
+  included with their errors, as in `audit`, without affecting
+  the exit code; an empty directory is an empty graph. The
+  directory defaults to the configured skills directory, as with
+  `audit`/`doctor`, and shell completion picks the command up
+  automatically. Library API: `skill_graph`, `GraphReport`,
+  `SkillNode`, `GraphEdge`, `BrokenReference`. 17 new tests.
+
 ## [0.18.0] - 2026-12-17
 
 ### Added

@@ -1,7 +1,8 @@
 # skillpack
 
 Scaffold, validate, lint, list, show, find, search, install, update, check for outdated
-skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export,
+skills, measure library stats, rename, remove, doctor, audit, graph how skills
+reference each other, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
 for AI assistants.
 
@@ -365,6 +366,52 @@ directory and gives one verdict per skill plus a library grade
 single command to gate a release on: recheck everything before
 publishing, exit 0 only when the whole library is healthy.
 
+### Graph how skills reference each other
+
+```bash
+skillpack graph skills/                  # configured directory if omitted
+skillpack graph skills/ --strict         # cycles fail too (CI)
+skillpack graph skills/ --json           # machine-readable report
+# OK    streaming-editor -> vertical-framing (referenced by 7)
+# OK    credit-saver -> - (referenced by 14)
+# hubs: credit-saver (14)
+# cycle: code-video -> style-presets -> code-video
+# graph: 19 skill(s), 93 reference(s), 0 orphan(s), 7 cycle(s), 0 broken reference(s) in skills
+```
+
+Skills routinely tell the model to combine with a sibling skill;
+`graph` makes that web visible, read-only: each skill's outgoing
+references and referenced-by count, **orphans** (no references in
+either direction — nothing points at them and they point at
+nothing), **hubs** (the most-referenced skills everything leans
+on), reference **cycles**, and **broken references**.
+
+What counts as a reference is defined exactly, because prose is
+full of words that happen to be skill names. The scanned text is
+each skill's `SKILL.md` body (frontmatter is metadata and is not
+scanned) plus its supporting `.md` files. A *distinctive* name —
+one containing a hyphen, underscore, or digit, like
+`credit-saver` — counts on any whole-token mention: plain text,
+backticks, and relative links (`../credit-saver/`) all count,
+while `my-credit-saver`, `credit-saver-extra`, and
+`credit-saver.md` do not. A single-plain-word name (`studio`,
+`pacing`) counts only as an explicit pointer — in backticks or as
+a relative link — never as bare prose, since those words occur
+naturally in instructions. Self-references are ignored.
+
+Broken references are reported only where intent is unambiguous:
+a markdown link to exactly a sibling skill folder
+(`[text](../missing-skill/)` or `../missing-skill/SKILL.md`)
+where no such skill exists. Backticked hyphenated names matching
+no skill are deliberately not reported — in real libraries they
+are usually style ids, flags, or file names, and flagging them
+would be mostly false positives. A broken reference exits `1`.
+Cycles are listed but exit `0` by default — skills
+cross-referencing each other is normal library design — unless
+`--strict` gates on them for a library that wants a strict
+dependency order. Invalid skills are shown with their errors but
+do not affect the exit code; that gate is `audit`.
+
 ### Pack a skill for sharing
 
 ```bash
@@ -466,7 +513,8 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `stats`, `show`, `rename`, `remove`, `doctor`, `list`, `export`, and
+`install`, `update`, `outdated`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
+`graph`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
@@ -551,13 +599,14 @@ skillpack completion fish > ~/.config/fish/completions/skillpack.fish
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (build_index, check_outdated, diff_skills, doctor, export_bundle, find_skills,
+from skillpack import (audit, build_index, check_outdated, diff_skills, doctor, export_bundle, find_skills,
                        lint_skill,
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
                        read_lock, record_install, rename_skill, search, show_skill,
-                       install_skill, library_stats, list_skills, pack_skill, validate_skill)
+                       install_skill, library_stats, list_skills, pack_skill,
+                       skill_graph, validate_skill)
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
@@ -576,6 +625,10 @@ print(changes.identical, changes.frontmatter_changes)
 install_from_github("github:alice/pack/skills/demo")
 detail = show_skill("demo", "~/.config/skills")  # one installed skill, in detail
 print(detail.ok, detail.source, detail.file_count, detail.bytes)
+gate = audit("~/.config/skills")  # validate + doctor + lint, one grade
+print(gate.grade, gate.healthy(strict=True))
+web = skill_graph("~/.config/skills")  # how the skills reference each other
+print(web.summary, [hub.name for hub in web.hubs], web.cycles)
 ```
 
 ## Development
