@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, show, find, search, install, update, check for outdated
+Scaffold, validate, lint, list, show, find, search, install, update, check for outdated
 skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
 for AI assistants.
@@ -123,6 +123,30 @@ drops into CI as-is. Quality problems warn without failing: a non-portable
 name (anything but lowercase letters, digits, and single hyphens), a
 description still containing `TODO`, one over 280 characters, or one in
 ALL CAPS.
+
+### Lint skill content
+
+```bash
+skillpack lint skills/my-skill              # one skill
+skillpack lint skills/* --strict            # warnings fail too (CI)
+skillpack lint skills/* --json              # machine-readable, one object per path
+# WARN  skills/my-skill/template.md: orphan supporting file ...
+# PASS  my-skill — 1 warning(s)
+```
+
+`validate` answers "is this a skill at all"; `lint` is the content-quality
+pass an author runs before publishing — the problems that make a skill
+confusing for the model that loads it rather than invalid. It includes the
+validation findings, then checks broken relative links in supporting
+markdown files (templates, examples, catalogues — `validate` only follows
+`SKILL.md`; links inside code blocks are treated as examples), placeholder
+text left behind (`TODO`/`TBD`/`FIXME`/lorem ipsum, with file and line), a
+description that never says *when* to use the skill (the signal routers
+match on), heading problems in any markdown file (skipped levels, duplicate
+headings, empty sections), a `SKILL.md` with no top-level `#` title or more
+than one, and supporting markdown files nothing references — an orphan
+template the model will never be pointed at. Read-only; warnings fail only
+under `--strict`.
 
 ### List skills
 
@@ -512,6 +536,7 @@ Everything the CLI does is importable:
 
 ```python
 from skillpack import (build_index, check_outdated, diff_skills, doctor, export_bundle, find_skills,
+                       lint_skill,
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
@@ -520,6 +545,8 @@ from skillpack import (build_index, check_outdated, diff_skills, doctor, export_
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
+lint = lint_skill("skills/my-skill")  # content-quality pass before publishing
+print(lint.ok, [issue.message for issue in lint.issues])
 report = doctor("~/.config/skills")   # health-check a whole directory
 print(report.ok, report.to_dict()["summary"])
 print(result.ok, result.errors)

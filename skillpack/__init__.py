@@ -2,14 +2,14 @@
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lists, shows, finds, installs, updates, checks
+skillpack scaffolds, validates, lints, lists, shows, finds, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, measures, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"
 
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
@@ -18,6 +18,7 @@ from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_ski
 from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .frontmatter import FrontmatterError, parse_frontmatter
+from .lint import LintIssue, LintResult, lint_skill, lint_skills
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, read_lock, record_install, rename_install
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
@@ -44,6 +45,8 @@ __all__ = [
     "ImportResult",
     "LOCK_FILENAME",
     "LibraryStats",
+    "LintIssue",
+    "LintResult",
     "LockEntry",
     "OutdatedEntry",
     "OutdatedReport",
@@ -77,6 +80,8 @@ __all__ = [
     "import_bundle",
     "install_from_github",
     "library_stats",
+    "lint_skill",
+    "lint_skills",
     "list_skills",
     "load_index",
     "parse_github_source",

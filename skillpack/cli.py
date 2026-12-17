@@ -15,6 +15,7 @@ from .core import SkillpackError, init_skill, install_skill, list_skills, remove
 from .diff import diff_skills
 from .doctor import doctor
 from .github import find_skills, install_from_github, is_github_spec
+from .lint import lint_skills
 from .lockfile import forget_install, read_lock, record_install
 from .outdated import check_outdated
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
@@ -416,6 +417,38 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if report.healthy(strict=args.strict) else 1
 
 
+def _cmd_lint(args: argparse.Namespace) -> int:
+    """Lint skill content: links in supporting files, placeholders,
+    description trigger, heading structure, orphan templates.
+    Validation findings are included. --strict promotes warnings
+    to failures; --json for tooling. Exit 0 only when all pass."""
+    results = lint_skills(args.paths)
+    all_ok = True
+    rows = []
+    for result in results:
+        passed = result.healthy(strict=args.strict)
+        all_ok = all_ok and passed
+        rows.append({**result.to_dict(), "strict": bool(args.strict),
+                     "passed": passed})
+        if not args.json:
+            for issue in result.issues:
+                label = ("FAIL" if issue.severity == "error" or args.strict
+                         else "WARN")
+                where = issue.where
+                if issue.line:
+                    where += f":{issue.line}"
+                print(f"{label}  {result.path}/{where}: {issue.message}")
+            if passed:
+                print(f"PASS  {result.name or result.path} — "
+                      f"{len(result.warnings)} warning(s)")
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    elif len(rows) > 1:
+        print(f"{sum(r['passed'] for r in rows)}/{len(rows)} skills "
+              "lint-clean" + (" (strict)" if args.strict else ""))
+    return 0 if all_ok else 1
+
+
 def _cmd_pack(args: argparse.Namespace) -> int:
     archive = pack_skill(args.path, output=args.output)
     print(f"packed: {archive}")
@@ -588,7 +621,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, show, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -765,6 +798,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="exit non-zero on warnings too (for CI)",
     )
     p_doctor.set_defaults(func=_cmd_doctor)
+
+    p_lint = sub.add_parser(
+        "lint",
+        help="lint skill content: supporting-file links, placeholders, "
+             "description trigger, headings, orphan templates")
+    p_lint.add_argument("paths", nargs="+", metavar="PATH",
+                        help="skill folder(s) to lint")
+    p_lint.add_argument("--strict", action="store_true",
+                        help="treat warnings as failures (for CI)")
+    p_lint.add_argument("--json", action="store_true",
+                        help="machine-readable JSON, one object per path")
+    p_lint.set_defaults(func=_cmd_lint)
 
     p_pack = sub.add_parser("pack", help="zip a skill folder into an archive")
     p_pack.add_argument("path", help="skill folder to pack")

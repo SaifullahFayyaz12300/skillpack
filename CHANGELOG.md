@@ -4,6 +4,33 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-17
+
+### Added
+
+- `skillpack lint PATH... [--strict] [--json]` — content-quality
+  lint for skill authors, beyond structural validation.
+  `validate` answers "is this a skill at all" and `doctor`
+  health-checks a directory; `lint` catches what makes a skill
+  confusing for the model that loads it: broken relative links
+  in supporting markdown files (templates, examples, catalogues —
+  `validate` only follows `SKILL.md`; links in code blocks or
+  inline code are examples, external/anchor links ignored),
+  placeholder text left behind (TODO/TBD/FIXME/XXX/lorem ipsum,
+  reported with file and line), a description that never says
+  *when* to use the skill, heading problems in any markdown file
+  (skipped levels, duplicate headings, empty sections — a parent
+  section with subsections is not empty), `SKILL.md` with no
+  top-level `#` title or more than one, and orphan supporting
+  markdown files that nothing references. Validation errors and
+  warnings are included as lint issues so one command gives the
+  full picture; read-only, warnings fail only under `--strict`,
+  `--json` emits one object per path. Library API: `lint_skill`,
+  `lint_skills`, `LintResult`, `LintIssue`. 13 new tests.
+- `CONTRIBUTING.md` (setup, change shape, universal rule, style)
+  and GitHub issue templates for bug reports and feature
+  requests.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added
