@@ -1,23 +1,47 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillpack"
-version = "0.19.0"
-description = "Scaffold, validate, lint, list, show, find, install, update, check for outdated skills, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and generate shell completions for reusable skills for AI assistants"
+version = "0.19.1"
+description = "Package, validate, find, install, audit, and share reusable skills for AI assistants"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
     { name = "Saifullah Fayyaz" },
 ]
-keywords = ["ai", "skills", "assistant", "markdown", "packaging"]
+keywords = [
+    "ai",
+    "agent-skills",
+    "assistant",
+    "cli",
+    "markdown",
+    "packaging",
+    "skills",
+]
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Utilities",
 ]
+
+[project.urls]
+Homepage = "https://github.com/SaifullahFayyaz12300/skillpack"
+Repository = "https://github.com/SaifullahFayyaz12300/skillpack"
+Issues = "https://github.com/SaifullahFayyaz12300/skillpack/issues"
+Changelog = "https://github.com/SaifullahFayyaz12300/skillpack/blob/main/CHANGELOG.md"
 
 [project.scripts]
 skillpack = "skillpack.cli:main"

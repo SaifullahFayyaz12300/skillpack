@@ -74,7 +74,13 @@ most from the QC checks.
 
 ## Install
 
-skillpack is not on PyPI yet. Install it from git:
+Install from PyPI:
+
+```bash
+pip install skillpack
+```
+
+Or install the latest development version from git:
 
 ```bash
 pip install git+https://github.com/SaifullahFayyaz12300/skillpack.git
