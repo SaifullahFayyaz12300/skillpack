@@ -19,6 +19,7 @@ from .lockfile import forget_install, read_lock, record_install
 from .outdated import check_outdated
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import build_index, registry_path, search, write_index
+from .stats import library_stats
 from .validate import validate_skill
 
 
@@ -257,6 +258,60 @@ def _cmd_remove(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def _human_bytes(total: int) -> str:
+    size = float(total)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if size < 1024 or unit == "GiB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{total} B"  # unreachable; keeps type checkers honest
+
+
+def _cmd_stats(args: argparse.Namespace) -> int:
+    """Measure a skills directory: counts, sizes, sources, coverage.
+
+    Read-only. Invalid folders are measured with their errors shown,
+    and lockfile entries whose folder is gone are named as orphans.
+    """
+    directory = args.directory or str(default_skills_dir())
+    stats = library_stats(directory, sort=args.sort)
+    if args.json:
+        print(json.dumps(stats.to_dict(), indent=2))
+        return 0
+    if not stats.skills and not stats.orphan_lock_entries:
+        print(f"no skills found in {stats.directory}")
+        return 0
+    for skill in stats.skills:
+        label = skill.name + (f" v{skill.version}" if skill.version else "")
+        status = "OK  " if skill.ok else "FAIL"
+        print(f"{status}  {label}  {_human_bytes(skill.bytes)}, "
+              f"{skill.files} file(s), {skill.skill_md_words} word(s) "
+              f"of instructions, from {skill.source or 'unrecorded'}")
+        for error in skill.errors:
+            print(f"      {error}")
+    for name in stats.orphan_lock_entries:
+        print(f"WARN  {name}: lockfile entry with no folder "
+              "(clean up with: skillpack remove " + name + ")")
+    summary = stats.summary
+    sources = ", ".join(f"{count} {kind}" for kind, count
+                        in sorted(summary["sources"].items()))
+    print(f"stats: {summary['skills']} skill(s) "
+          f"({summary['valid']} valid, {summary['invalid']} invalid), "
+          f"{summary['files']} file(s), {_human_bytes(summary['bytes'])}, "
+          f"{summary['skill_md_words']} word(s) of instructions in "
+          f"{stats.directory}")
+    print(f"  versioned {summary['with_version']}/{summary['skills']}, "
+          f"authored {summary['with_author']}/{summary['skills']}, "
+          f"recorded {summary['recorded']}/{summary['skills']}"
+          + (f"; sources: {sources}" if sources else ""))
+    if stats.largest is not None and len(stats.skills) > 1:
+        print(f"  largest: {stats.largest.name} "
+              f"({_human_bytes(stats.largest.bytes)}); "
+              f"longest instructions: {stats.longest.name} "
+              f"({stats.longest.skill_md_words} words)")
+    return 0
+
+
 def _cmd_doctor(args: argparse.Namespace) -> int:
     args.directory = args.directory or str(default_skills_dir())
     report = doctor(args.directory)
@@ -453,7 +508,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, check for outdated skills, remove, doctor, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, list, find, search, install, update, check for outdated skills, measure library stats, remove, doctor, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -538,6 +593,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_outdated.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_outdated.set_defaults(func=_cmd_outdated)
+
+    p_stats = sub.add_parser(
+        "stats",
+        help="measure a skills directory: counts, sizes, instruction "
+             "words, sources, and version/author coverage")
+    p_stats.add_argument(
+        "directory", nargs="?",
+        help="skills directory to measure (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_stats.add_argument(
+        "--sort", choices=("name", "size", "words"), default="name",
+        help="order skills by name, total size, or SKILL.md word "
+             "count (default: name)")
+    p_stats.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_stats.set_defaults(func=_cmd_stats)
 
     p_remove = sub.add_parser(
         "remove",

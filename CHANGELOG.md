@@ -4,6 +4,26 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-17
+
+### Added
+
+- `skillpack stats [DIRECTORY] [--sort name|size|words] [--json]` —
+  measure a skills library instead of just naming (`list`) or
+  health-checking (`doctor`) it, read-only and offline. Per skill:
+  total bytes and file count with caches/VCS excluded (the same
+  exclusions as `pack`), supporting-file count, SKILL.md lines and
+  words (the instruction text an assistant would load), version,
+  author, and the recorded lockfile source classified as GitHub,
+  local folder, archive, or unrecorded. The summary reports
+  valid/invalid counts, version/author/recorded coverage, the source
+  breakdown, library totals, and the largest and longest skills.
+  Invalid folders are measured with their validation errors attached
+  rather than skipped, and lockfile entries whose folder is gone are
+  named as orphans with the `skillpack remove` cleanup. Symlinked
+  directories are not followed, so a link loop cannot hang the walk.
+  Library API: `library_stats`, `LibraryStats`, `SkillStats`.
+
 ## [0.13.0] - 2026-12-16
 
 ### Added

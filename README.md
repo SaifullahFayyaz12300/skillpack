@@ -1,8 +1,9 @@
 # skillpack
 
 Scaffold, validate, list, find, search, install, update, check for outdated
-skills, remove, doctor, pack, inspect, diff, export, import, configure, and
-generate shell completions for reusable **skills** for AI assistants.
+skills, measure library stats, remove, doctor, pack, inspect, diff, export,
+import, configure, and generate shell completions for reusable **skills**
+for AI assistants.
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
 small, self-contained pack of instructions for one job — writing captions for
@@ -205,6 +206,28 @@ reinstall once to record it). Exit code is `1` when any skill is
 outdated and `0` otherwise — `UNKNOWN`/`MISSING` are reported but do
 not fail the check — so it drops into CI or a startup check as-is.
 
+### Measure your library
+
+```bash
+skillpack stats                  # configured skills directory
+skillpack stats ./skills --sort size   # largest first (or: words)
+skillpack stats --json           # machine-readable report
+# OK    credit-saver v1.2.0  18.4 KiB, 4 file(s), 2,310 word(s) of instructions, from github:alice/filmmaking-skills/skills/credit-saver
+# stats: 14 skill(s) (14 valid, 0 invalid), 41 file(s), 212.0 KiB, 24,905 word(s) of instructions in ~/.config/skills
+#   versioned 9/14, authored 6/14, recorded 11/14; sources: 8 github, 3 local, 3 unrecorded
+```
+
+`list` names the skills and `doctor` judges their health; `stats`
+measures the library itself, read-only: per skill, total size and file
+count (caches excluded, as in `pack`), SKILL.md lines and words — the
+instruction text an assistant would actually load — version, author,
+and recorded source. The summary adds valid/invalid counts,
+version/author/recorded coverage, a source breakdown (GitHub, local
+folder, archive, unrecorded), and the largest and longest skills.
+Invalid folders are measured with their errors shown, and lockfile
+entries whose folder was deleted by hand are named as orphans with
+the `remove` command that cleans them up.
+
 ### Remove installed skills
 
 ```bash
@@ -341,7 +364,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `remove`, `doctor`, `list`, `export`, and
+`install`, `update`, `outdated`, `stats`, `remove`, `doctor`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
@@ -431,7 +454,7 @@ from skillpack import (build_index, check_outdated, diff_skills, doctor, export_
                        inspect_archive,
                        install_from_github,
                        read_lock, record_install, search,
-                       install_skill, list_skills, pack_skill, validate_skill)
+                       install_skill, library_stats, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
@@ -441,6 +464,8 @@ print(result.ok, result.errors)
 pack_skill("skills/my-skill")
 freshness = check_outdated("~/.config/skills")  # newer versions available?
 print(freshness.any_outdated, freshness.summary)
+library = library_stats("~/.config/skills", sort="words")  # biggest instruction loads first
+print(library.summary, library.longest.name)
 changes = diff_skills("skills/my-skill", "my-skill.skillpack.zip")
 print(changes.identical, changes.frontmatter_changes)
 install_from_github("github:alice/pack/skills/demo")

@@ -4,12 +4,12 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lists, finds, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
-imports, configures, removes, and searches these folders (installed skills plus a
+imports, configures, removes, measures, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
@@ -23,6 +23,7 @@ from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
+from .stats import LibraryStats, SkillStats, library_stats
 from .validate import ValidationResult, validate_skill
 
 
@@ -40,6 +41,7 @@ __all__ = [
     "GitHubSource",
     "ImportResult",
     "LOCK_FILENAME",
+    "LibraryStats",
     "LockEntry",
     "OutdatedEntry",
     "OutdatedReport",
@@ -47,6 +49,7 @@ __all__ = [
     "RegistryEntry",
     "RepoResult",
     "SkillInfo",
+    "SkillStats",
     "SkillpackError",
     "ValidationResult",
     "__version__",
@@ -68,6 +71,7 @@ __all__ = [
     "generate_completion",
     "import_bundle",
     "install_from_github",
+    "library_stats",
     "list_skills",
     "load_index",
     "parse_github_source",
