@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, list, find, search, install, update, check for outdated
+Scaffold, validate, list, show, find, search, install, update, check for outdated
 skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
 for AI assistants.
@@ -146,6 +146,18 @@ skillpack find video captions
 Searches GitHub repositories by name, description, and topics, sorted by
 stars. Set `GITHUB_TOKEN` in the environment to raise the API rate limit.
 
+### Example: install from the filmmaking-skills pack
+
+```bash
+skillpack find filmmaking
+skillpack install github:SaifullahFayyaz12300/filmmaking-skills/skills/credit-saver
+skillpack show credit-saver
+```
+
+`find` locates the pack on GitHub, `install` takes the one skill you want
+from its `skills/` subfolder (validated first, source recorded in the
+lockfile), and `show` confirms what landed and where it came from.
+
 ### Install a skill
 
 ```bash
@@ -227,6 +239,36 @@ folder, archive, unrecorded), and the largest and longest skills.
 Invalid folders are measured with their errors shown, and lockfile
 entries whose folder was deleted by hand are named as orphans with
 the `remove` command that cleans them up.
+
+### Show one installed skill
+
+```bash
+skillpack show my-skill                 # configured skills directory
+skillpack show my-skill --target ./skills --files   # + every file and size
+skillpack show my-skill --body          # + the SKILL.md instruction body
+skillpack show my-skill --json          # machine-readable report
+# my-skill v1.2.0 by Ada
+#   What the skill does and when to use it.
+#   path: ~/.config/skills/my-skill
+#   source: github:alice/pack/skills/my-skill (installed v1.0.0 at 2026-12-17T...)
+#   validation: valid
+#   files: 3 file(s) (2 supporting), 1234 bytes (1.2 KiB) total; SKILL.md 42 line(s), 300 word(s)
+```
+
+`list` names the skills, `stats` measures the library, and `inspect`
+shows an archive; `show` is the close look at one installed skill —
+description, version and author, the recorded lockfile source with the
+version and time it was installed at (or `unrecorded` for a skill with
+no lockfile entry), validation status, total size and file count
+(caches excluded, as in `stats`), and SKILL.md lines and words.
+`--files` lists every file with its size, `SKILL.md` included, sorted
+by relative path; `--body` prints the instruction body after the
+frontmatter (the whole file when the frontmatter does not parse). An
+invalid skill is still shown, with its errors and warnings listed —
+inspecting a broken install is when the detail matters — and exits 0;
+only a name that is not an installed skill (a path, a symlink, a
+missing folder, a folder without `SKILL.md`) is an error, as with
+`remove` and `rename`.
 
 ### Remove installed skills
 
@@ -384,7 +426,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `stats`, `rename`, `remove`, `doctor`, `list`, `export`, and
+`install`, `update`, `outdated`, `stats`, `show`, `rename`, `remove`, `doctor`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
@@ -473,7 +515,7 @@ from skillpack import (build_index, check_outdated, diff_skills, doctor, export_
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
-                       read_lock, record_install, rename_skill, search,
+                       read_lock, record_install, rename_skill, search, show_skill,
                        install_skill, library_stats, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")
@@ -489,6 +531,8 @@ print(library.summary, library.longest.name)
 changes = diff_skills("skills/my-skill", "my-skill.skillpack.zip")
 print(changes.identical, changes.frontmatter_changes)
 install_from_github("github:alice/pack/skills/demo")
+detail = show_skill("demo", "~/.config/skills")  # one installed skill, in detail
+print(detail.ok, detail.source, detail.file_count, detail.bytes)
 ```
 
 ## Development

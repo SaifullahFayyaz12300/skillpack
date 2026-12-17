@@ -20,6 +20,7 @@ from .outdated import check_outdated
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import build_index, registry_path, search, write_index
 from .rename import rename_skill
+from .show import show_skill
 from .stats import library_stats
 from .validate import validate_skill
 
@@ -330,6 +331,67 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_show(args: argparse.Namespace) -> int:
+    """Show one installed skill in detail, read-only.
+
+    `list` names skills and `inspect` shows an archive; `show` is the
+    close look at one installed skill: description, version/author,
+    recorded lockfile source (or "unrecorded"), validation status
+    with errors/warnings, size, and SKILL.md lines/words. --files
+    lists every file with its size (SKILL.md included, caches
+    excluded as in `stats`); --body prints the SKILL.md body after
+    the frontmatter (the whole file when the frontmatter does not
+    parse). An invalid skill is still shown, errors attached, and
+    exits 0 — only a name that is not an installed skill (path,
+    symlink, missing, no SKILL.md) is an error.
+    """
+    target = args.target or str(default_skills_dir())
+    detail = show_skill(args.name, target)
+    if args.json:
+        print(json.dumps(detail.to_dict(include_files=args.files,
+                                        include_body=args.body), indent=2))
+        return 0
+    label = detail.name + (f" v{detail.version}" if detail.version else "")
+    if detail.author:
+        label += f" by {detail.author}"
+    print(label)
+    if detail.description:
+        print(f"  {detail.description}")
+    print(f"  path: {detail.path}")
+    if detail.recorded:
+        suffix = (f" (installed v{detail.installed_version}"
+                  if detail.installed_version else " (installed")
+        if detail.installed_at:
+            suffix += f" at {detail.installed_at}"
+        print(f"  source: {detail.source}{suffix})")
+    else:
+        print("  source: unrecorded (no lockfile entry — "
+              "reinstall to record it)")
+    if detail.ok:
+        status = "valid"
+        if detail.warnings:
+            status += f" ({len(detail.warnings)} warning(s))"
+    else:
+        status = "INVALID"
+    print(f"  validation: {status}")
+    for error in detail.errors:
+        print(f"  error: {error}")
+    for warning in detail.warnings:
+        print(f"  warning: {warning}")
+    print(f"  files: {detail.file_count} file(s) "
+          f"({detail.supporting_files} supporting), "
+          f"{detail.bytes} bytes ({_human_bytes(detail.bytes)}) total; "
+          f"SKILL.md {detail.skill_md_lines} line(s), "
+          f"{detail.skill_md_words} word(s)")
+    if args.files:
+        for file in detail.files:
+            print(f"    {file.path}  ({file.bytes} bytes)")
+    if args.body:
+        print("  body:")
+        print(detail.body, end="" if detail.body.endswith("\n") else "\n")
+    return 0
+
+
 def _cmd_doctor(args: argparse.Namespace) -> int:
     args.directory = args.directory or str(default_skills_dir())
     report = doctor(args.directory)
@@ -443,7 +505,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, outdated, rename, remove, doctor, list, export, and "
+    print("install, update, outdated, show, rename, remove, doctor, list, export, and "
           "import use this directory when none is given")
     return 0
 
@@ -526,7 +588,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, list, show, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -627,6 +689,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_stats.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_stats.set_defaults(func=_cmd_stats)
+
+    p_show = sub.add_parser(
+        "show",
+        help="show one installed skill in detail: description, "
+             "recorded source, validation, size, and files")
+    p_show.add_argument(
+        "name", metavar="NAME", help="installed skill name to show")
+    p_show.add_argument(
+        "--target",
+        help="skills directory to look in (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_show.add_argument(
+        "--files", action="store_true",
+        help="list every file in the skill with its size "
+             "(SKILL.md included, caches excluded)")
+    p_show.add_argument(
+        "--body", action="store_true",
+        help="print the SKILL.md body after the frontmatter")
+    p_show.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_show.set_defaults(func=_cmd_show)
 
     p_remove = sub.add_parser(
         "remove",

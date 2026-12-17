@@ -4,6 +4,34 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-17
+
+### Added
+
+- `skillpack show NAME [--target DIR] [--json] [--files] [--body]` —
+  inspect one installed skill in detail, read-only (`list` only names
+  skills, `inspect` is for archives). The report covers description,
+  declared version/author, path, the recorded lockfile source with
+  the version and time it was installed at (or `unrecorded` when
+  there is no lockfile entry), validation status with errors and
+  warnings listed, file count and total bytes with caches excluded
+  (the same exclusions as `stats`/`pack`), and SKILL.md lines/words.
+  `--files` lists every file with its size, `SKILL.md` included,
+  sorted by relative path; `--body` prints the SKILL.md body after
+  the frontmatter (the whole file when the frontmatter does not
+  parse). An invalid skill is still shown with its errors attached
+  and exits 0 — inspecting a broken install is when the detail
+  matters. `NAME` must be a plain folder name directly inside the
+  skills directory (the configured directory by default, as with
+  `rename`/`remove`): paths/traversal, symlinks, a missing folder,
+  and a folder without `SKILL.md` are refused with a non-zero exit.
+  `--json` emits the same fields machine-readably, with the file
+  list and body included only when `--files`/`--body` are passed.
+  Library API: `show_skill`, `SkillDetail`, `SkillFile`. The README
+  also gains a short finder demo: finding the filmmaking-skills pack
+  on GitHub, installing one skill from it, and confirming the result
+  with `show`.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added

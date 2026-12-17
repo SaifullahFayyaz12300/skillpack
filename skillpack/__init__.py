@@ -2,14 +2,14 @@
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lists, finds, installs, updates, checks
+skillpack scaffolds, validates, lists, shows, finds, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, measures, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
@@ -24,6 +24,7 @@ from .github import GitHubSource, RepoResult, find_skills, install_from_github, 
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
 from .rename import RenameResult, rename_skill
+from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
 from .validate import ValidationResult, validate_skill
 
@@ -50,6 +51,8 @@ __all__ = [
     "RegistryEntry",
     "RenameResult",
     "RepoResult",
+    "SkillDetail",
+    "SkillFile",
     "SkillInfo",
     "SkillStats",
     "SkillpackError",
@@ -86,6 +89,7 @@ __all__ = [
     "pack_skill",
     "parse_frontmatter",
     "search",
+    "show_skill",
     "unpack_skill",
     "validate_skill",
     "write_index",
