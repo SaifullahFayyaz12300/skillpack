@@ -19,6 +19,7 @@ from .lockfile import forget_install, read_lock, record_install
 from .outdated import check_outdated
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .registry import build_index, registry_path, search, write_index
+from .rename import rename_skill
 from .stats import library_stats
 from .validate import validate_skill
 
@@ -257,6 +258,23 @@ def _cmd_remove(args: argparse.Namespace) -> int:
         print(json.dumps(rows, indent=2))
     return 1 if failures else 0
 
+def _cmd_rename(args: argparse.Namespace) -> int:
+    """Rename an installed skill: folder, frontmatter, lockfile entry.
+
+    All three move together so the renamed skill still validates and
+    `update` still finds its recorded source. --dry-run runs every
+    check and reports without changing anything.
+    """
+    target = args.target or str(default_skills_dir())
+    result = rename_skill(args.old, args.new, target, dry_run=args.dry_run)
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return 0
+    verb = "would rename" if args.dry_run else "renamed"
+    suffix = f" (from {result.source})" if result.source else ""
+    print(f"{verb}: {result.old_name} -> {result.new_name}{suffix}")
+    return 0
+
 
 def _human_bytes(total: int) -> str:
     size = float(total)
@@ -425,7 +443,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, outdated, remove, doctor, list, export, and "
+    print("install, update, outdated, rename, remove, doctor, list, export, and "
           "import use this directory when none is given")
     return 0
 
@@ -508,7 +526,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, list, find, search, install, update, check for outdated skills, measure library stats, remove, doctor, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, list, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -626,6 +644,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_remove.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_remove.set_defaults(func=_cmd_remove)
+
+    p_rename = sub.add_parser(
+        "rename",
+        help="rename an installed skill (folder, SKILL.md name, and "
+             "lockfile entry together)")
+    p_rename.add_argument(
+        "old", metavar="OLD", help="installed skill name to rename")
+    p_rename.add_argument(
+        "new", metavar="NEW",
+        help="new name (lowercase letters, digits, single hyphens)")
+    p_rename.add_argument(
+        "--target",
+        help="skills directory to rename in (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_rename.add_argument(
+        "--dry-run", action="store_true",
+        help="show what would be renamed without changing anything")
+    p_rename.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_rename.set_defaults(func=_cmd_rename)
 
     p_doctor = sub.add_parser(
         "doctor", help="health-check a whole skills directory"

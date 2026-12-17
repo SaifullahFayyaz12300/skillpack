@@ -4,6 +4,31 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-17
+
+### Added
+
+- `skillpack rename OLD NEW [--target DIR] [--dry-run] [--json]` —
+  rename an installed skill properly instead of by hand, where the
+  folder name, the `name:` field in `SKILL.md` frontmatter, and the
+  lockfile entry must all agree or the skill breaks or `update`
+  loses it. All three move together: the folder is renamed, only
+  the frontmatter `name:` line is rewritten (quoting, spacing, line
+  ending, other fields, and body preserved exactly), and the
+  lockfile entry moves to the new name keeping its recorded source,
+  version, and install time. `OLD` must be a plain folder name for
+  an installed skill directly inside the skills directory — paths,
+  symlinks, and folders without a `SKILL.md` (or with unparseable
+  frontmatter / no `name` field) are refused, as with `remove`;
+  `NEW` must be a portable skill name (lowercase letters, digits,
+  single hyphens, starting with a letter) and not already taken by
+  a folder or a lockfile entry. An unrecorded skill renames fine
+  and stays unrecorded. `--dry-run` runs every check and reports
+  without changing anything; if the frontmatter rewrite or
+  lockfile move fails after the folder has moved, the folder (and
+  frontmatter) is rolled back. Library API: `rename_skill`,
+  `RenameResult`, `rename_install`.
+
 ## [0.14.0] - 2026-12-17
 
 ### Added

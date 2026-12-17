@@ -123,6 +123,33 @@ def record_install(
     return entry
 
 
+def rename_install(
+    target_dir: str | Path, old_name: str, new_name: str,
+) -> LockEntry | None:
+    """Move the recorded install of *old_name* to *new_name*.
+
+    Source, version, and install time carry over unchanged — a rename
+    is not a reinstall, so ``update`` keeps re-installing from the
+    same source under the new name. Returns the moved entry, or None
+    when *old_name* was never recorded (nothing to move). Refuses to
+    overwrite an existing entry for *new_name*.
+    """
+    entries = read_lock(target_dir)
+    if new_name in entries:
+        raise SkillpackError(
+            f"{new_name!r} is already in the lockfile (recorded from "
+            f"{entries[new_name].source}) — refusing to overwrite it")
+    entry = entries.pop(old_name, None)
+    if entry is None:
+        return None
+    moved = LockEntry(name=new_name, source=entry.source,
+                      version=entry.version,
+                      installed_at=entry.installed_at)
+    entries[new_name] = moved
+    _write_lock(target_dir, entries)
+    return moved
+
+
 def forget_install(target_dir: str | Path, name: str) -> bool:
     """Drop the recorded install of *name*, if any.
 

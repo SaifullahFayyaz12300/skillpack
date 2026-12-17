@@ -1,7 +1,7 @@
 # skillpack
 
 Scaffold, validate, list, find, search, install, update, check for outdated
-skills, measure library stats, remove, doctor, pack, inspect, diff, export,
+skills, measure library stats, rename, remove, doctor, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
 for AI assistants.
 
@@ -245,6 +245,26 @@ directly inside the skills directory that contains a `SKILL.md` is ever
 deleted — paths, symlinks, and unrelated folders are refused — but a broken
 skill can still be removed, since that is exactly when removal is needed.
 
+### Rename an installed skill
+
+```bash
+skillpack rename my-skill my-better-skill   # folder + SKILL.md name + lockfile
+skillpack rename my-skill new-name --dry-run  # check and show, change nothing
+skillpack rename my-skill new-name --json     # machine-readable report
+# renamed: my-skill -> my-better-skill (from github:alice/pack/skills/my-skill)
+```
+
+Renaming by hand is three edits that must agree: the folder name, the
+`name:` field in `SKILL.md` (validation requires them to match), and the
+lockfile entry (so `update` keeps finding the recorded source). `rename`
+does all three together — the rest of `SKILL.md` is preserved exactly,
+quoting included, and the lockfile entry keeps its source, version, and
+install time. The new name must be portable (lowercase letters, digits,
+single hyphens, starting with a letter) and not already taken by a folder
+or a lockfile entry; paths, symlinks, and folders without a `SKILL.md`
+are refused, as with `remove`. An unrecorded skill renames fine and stays
+unrecorded. If a step fails midway, the folder is rolled back.
+
 ### Health-check a skills directory
 
 ```bash
@@ -364,7 +384,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `stats`, `remove`, `doctor`, `list`, `export`, and
+`install`, `update`, `outdated`, `stats`, `rename`, `remove`, `doctor`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in
 `~/.config/skillpack/config.toml`:
@@ -453,7 +473,7 @@ from skillpack import (build_index, check_outdated, diff_skills, doctor, export_
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
-                       read_lock, record_install, search,
+                       read_lock, record_install, rename_skill, search,
                        install_skill, library_stats, list_skills, pack_skill, validate_skill)
 
 init_skill("skills/my-skill")
