@@ -4,13 +4,14 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, finds, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
-imports, configures, renames, removes, measures, and searches these folders (installed skills plus a
+imports, configures, renames, removes, measures, audits, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 
+from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
@@ -32,6 +33,7 @@ from .validate import ValidationResult, validate_skill
 
 __all__ = [
     "ArchiveInfo",
+    "AuditReport",
     "BundleSkill",
     "Config",
     "DiffResult",
@@ -54,6 +56,7 @@ __all__ = [
     "RegistryEntry",
     "RenameResult",
     "RepoResult",
+    "SkillAudit",
     "SkillDetail",
     "SkillFile",
     "SkillInfo",
@@ -62,6 +65,7 @@ __all__ = [
     "ValidationResult",
     "__version__",
     "archive_sha256",
+    "audit",
     "build_index",
     "check_outdated",
     "config_path",

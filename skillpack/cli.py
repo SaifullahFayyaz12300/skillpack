@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .audit import audit
 from .bundle import export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
@@ -417,6 +418,41 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if report.healthy(strict=args.strict) else 1
 
 
+def _cmd_audit(args: argparse.Namespace) -> int:
+    """One release gate for a whole library: validate + doctor + lint."""
+    args.directory = args.directory or str(default_skills_dir())
+    report = audit(args.directory)
+    if args.json:
+        print(json.dumps({**report.to_dict(),
+                          "strict": bool(args.strict),
+                          "passed": report.healthy(strict=args.strict)},
+                         indent=2))
+    else:
+        for skill in report.skills:
+            status = "OK  " if skill.healthy(strict=args.strict) else "FAIL"
+            print(f"{status}  {skill.name} — {skill.errors} error(s), "
+                  f"{skill.warnings} warning(s)")
+            for issue in skill.lint.issues:
+                label = ("FAIL" if issue.severity == "error" or args.strict
+                         else "WARN")
+                where = issue.where
+                if issue.line:
+                    where += f":{issue.line}"
+                print(f"      {label}  {where}: {issue.message}")
+        for issue in report.doctor.issues:
+            tag = ("FAIL" if issue.severity == "error" or args.strict
+                   else "WARN")
+            print(f"{tag}  {issue.where}: {issue.message}")
+        summary = report.to_dict()["summary"]
+        print(
+            f"audit: grade {report.grade} — {summary['valid']}/"
+            f"{summary['skills']} skills valid, {summary['lint_clean']} "
+            f"lint-clean, {summary['errors']} error(s), "
+            f"{summary['warnings']} warning(s) in {report.directory}"
+            + (" (strict)" if args.strict else ""))
+    return 0 if report.healthy(strict=args.strict) else 1
+
+
 def _cmd_lint(args: argparse.Namespace) -> int:
     """Lint skill content: links in supporting files, placeholders,
     description trigger, heading structure, orphan templates.
@@ -810,6 +846,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_lint.add_argument("--json", action="store_true",
                         help="machine-readable JSON, one object per path")
     p_lint.set_defaults(func=_cmd_lint)
+
+    p_audit = sub.add_parser(
+        "audit",
+        help="one release gate for a whole skills directory: "
+             "validate + doctor + lint, with a library grade")
+    p_audit.add_argument(
+        "directory", nargs="?",
+        help="skills directory to audit (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_audit.add_argument("--strict", action="store_true",
+                         help="treat warnings as failures (for CI)")
+    p_audit.add_argument("--json", action="store_true",
+                         help="machine-readable JSON report")
+    p_audit.set_defaults(func=_cmd_audit)
 
     p_pack = sub.add_parser("pack", help="zip a skill folder into an archive")
     p_pack.add_argument("path", help="skill folder to pack")

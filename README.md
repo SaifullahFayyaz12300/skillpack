@@ -349,6 +349,22 @@ unroutable), unfinished scaffold TODOs, stray files, broken symlinks,
 and a missing or empty directory. Exit code is non-zero when there are
 errors, so it drops into CI or a startup check.
 
+### Audit a whole library (one release gate)
+
+```bash
+skillpack audit skills/                  # validate + doctor + lint together
+skillpack audit skills/ --strict         # warnings fail too (CI)
+skillpack audit skills/ --json           # machine-readable report
+# OK    video-captions — 0 error(s), 0 warning(s)
+# audit: grade A — 18/18 skills valid, 18 lint-clean, 0 error(s), 0 warning(s) in skills
+```
+
+`audit` runs validation, `doctor`, and `lint` over every skill in a
+directory and gives one verdict per skill plus a library grade
+(A clean, B warnings only, C some errors, D mostly broken). It is the
+single command to gate a release on: recheck everything before
+publishing, exit 0 only when the whole library is healthy.
+
 ### Pack a skill for sharing
 
 ```bash
