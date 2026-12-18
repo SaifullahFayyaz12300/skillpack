@@ -10,7 +10,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.20.0"
+__version__ = "0.21.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
@@ -23,7 +23,7 @@ from .frontmatter import FrontmatterError, parse_frontmatter
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, read_lock, record_install, rename_install
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
-from .github import GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
+from .github import FIND_SORTS, GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .preview import PreviewResult, preview_install
@@ -44,6 +44,7 @@ __all__ = [
     "DoctorIssue",
     "DoctorReport",
     "ExportResult",
+    "FIND_SORTS",
     "FileDiff",
     "FrontmatterChange",
     "FrontmatterError",

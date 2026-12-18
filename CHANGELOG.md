@@ -4,6 +4,29 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] - 2026-12-18
+
+### Added
+
+- A deeper GitHub finder: `skillpack find KEYWORD... [--limit N]
+  [--sort stars|updated|best-match] [--min-stars N] [--json]`.
+  `--sort` orders by stars (the previous behaviour, still the
+  default), most recently updated, or GitHub's best-match
+  relevance (sent as no `sort` parameter, which is how the API
+  spells it). `--min-stars` sets a star floor, sent as a
+  `stars:>=N` search qualifier so the limit is spent on qualifying
+  repositories and re-checked client-side. `--json` emits
+  `{keyword, count, results}` for tooling, each result including
+  its `install_hint`; an empty search is valid JSON with
+  `count: 0`. Results now also carry `updated_at`, `pushed_at`,
+  `topics`, `language`, and the license SPDX identifier from the
+  search payload (empty when GitHub omits them), shown in human
+  output as an updated date plus topics/language/license, and
+  exposed via `RepoResult.to_dict()`. `--limit` below 1 and
+  `--min-stars` below 0 fail with a clear error before any
+  request. Library API: `find_skills(..., sort=..., min_stars=...)`
+  and `FIND_SORTS`. 14 new tests.
+
 ## [0.20.0] - 2026-12-18
 
 ### Added

@@ -171,11 +171,22 @@ skillpack list                  # configured skills directory (see config)
 skillpack find video captions
 # alice/caption-skills  ★42
 #   Caption skills for short video
+#   updated 2026-12-09 · topics: video, captions · Python · MIT
 #   skillpack install github:alice/caption-skills
+skillpack find video captions --sort updated --min-stars 10 --limit 5
+skillpack find video captions --sort best-match --json
 ```
 
-Searches GitHub repositories by name, description, and topics, sorted by
-stars. Set `GITHUB_TOKEN` in the environment to raise the API rate limit.
+Searches GitHub repositories by name, description, and topics.
+`--sort` orders by `stars` (the default), most recently `updated`,
+or GitHub's `best-match` relevance; `--min-stars N` only shows
+repositories with at least N stars; `--limit N` caps the results
+(default 10). Human output shows each repository's last-updated
+date, topics, language, and license when GitHub reports them.
+`--json` emits `{keyword, count, results}` for tooling — each result
+carries the same fields plus an `install_hint` command, and an
+empty search is still valid JSON with `count: 0`. Set
+`GITHUB_TOKEN` in the environment to raise the API rate limit.
 
 ### Example: install from the filmmaking-skills pack
 
@@ -659,6 +670,8 @@ gate = audit("~/.config/skills")  # validate + doctor + lint, one grade
 print(gate.grade, gate.healthy(strict=True))
 web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
+packs = find_skills("captions", sort="updated", min_stars=10)  # GitHub finder
+print([pack.to_dict() for pack in packs])
 ```
 
 ## Development

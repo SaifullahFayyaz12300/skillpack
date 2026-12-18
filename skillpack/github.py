@@ -78,19 +78,51 @@ class GitHubSource:
         return f"{API_BASE}/repos/{self.owner}/{self.repo}/tarball"
 
 
+FIND_SORTS = ("stars", "updated", "best-match")
+
+
 @dataclass(frozen=True)
 class RepoResult:
-    """One repository returned by :func:`find_skills`."""
+    """One repository returned by :func:`find_skills`.
+
+    The fields after ``default_branch`` mirror extra data GitHub's
+    repository-search payload already carries; they default to empty
+    so older constructions (and payloads missing them) keep working.
+    ``updated_at``/``pushed_at`` are ISO-8601 timestamps as GitHub
+    sends them, ``topics`` the repository's topic labels, and
+    ``license`` the SPDX identifier when GitHub reports one.
+    """
 
     full_name: str  # "owner/repo"
     description: str
     stars: int
     url: str
     default_branch: str
+    updated_at: str = ""
+    pushed_at: str = ""
+    topics: tuple[str, ...] = ()
+    language: str = ""
+    license: str = ""
 
     @property
     def install_hint(self) -> str:
         return f"skillpack install {SPEC_PREFIX}{self.full_name}"
+
+    def to_dict(self) -> dict:
+        """JSON-ready dict, including the install command hint."""
+        return {
+            "full_name": self.full_name,
+            "description": self.description,
+            "stars": self.stars,
+            "url": self.url,
+            "default_branch": self.default_branch,
+            "updated_at": self.updated_at,
+            "pushed_at": self.pushed_at,
+            "topics": list(self.topics),
+            "language": self.language,
+            "license": self.license,
+            "install_hint": self.install_hint,
+        }
 
 
 def is_github_spec(source: str) -> bool:
@@ -150,23 +182,47 @@ def _fetch(url: str) -> bytes:
 
 
 def find_skills(
-    keyword: str, limit: int = 10, fetch: Fetcher | None = None
+    keyword: str,
+    limit: int = 10,
+    sort: str = "stars",
+    min_stars: int = 0,
+    fetch: Fetcher | None = None,
 ) -> list[RepoResult]:
     """Search GitHub for skill-pack repositories matching *keyword*.
 
-    Results are sorted by stars. The query asks GitHub for repositories
-    mentioning both the keyword and "skill" in their name, description, or
-    topics — that is where skill packs declare themselves.
+    The query asks GitHub for repositories mentioning both the keyword
+    and "skill" in their name, description, or topics — that is where
+    skill packs declare themselves.
+
+    *sort* is one of ``"stars"`` (default, most-starred first),
+    ``"updated"`` (most recently updated first), or ``"best-match"``
+    (GitHub's relevance ranking, sent as no ``sort`` parameter at
+    all — that is how the API spells it). *min_stars* drops
+    repositories below that star count: it is sent as a
+    ``stars:>=N`` search qualifier so the limit is spent on
+    qualifying repositories, and re-checked client-side so the
+    contract holds whatever the response contains. *limit* is capped
+    at 100, GitHub's per-page maximum.
     """
     keyword = keyword.strip()
     if not keyword:
         raise SkillpackError("give a keyword to search for, e.g. skillpack find captions")
-    limit = max(1, min(limit, 100))
+    if sort not in FIND_SORTS:
+        raise SkillpackError(
+            f"invalid sort {sort!r} (choose from: {', '.join(FIND_SORTS)})"
+        )
+    if limit < 1:
+        raise SkillpackError(f"--limit must be at least 1 (got {limit})")
+    if min_stars < 0:
+        raise SkillpackError(f"--min-stars must be at least 0 (got {min_stars})")
+    limit = min(limit, 100)
     query = f"{keyword} skill in:name,description,topics"
-    url = (
-        f"{API_BASE}/search/repositories?q={urllib.parse.quote(query)}"
-        f"&sort=stars&order=desc&per_page={limit}"
-    )
+    if min_stars > 0:
+        query += f" stars:>={min_stars}"
+    url = f"{API_BASE}/search/repositories?q={urllib.parse.quote(query)}"
+    if sort != "best-match":
+        url += f"&sort={sort}&order=desc"
+    url += f"&per_page={limit}"
     body = (fetch or _fetch)(url)
     try:
         payload = json.loads(body)
@@ -174,13 +230,27 @@ def find_skills(
         raise SkillpackError("GitHub returned an unreadable search response") from exc
     results = []
     for item in payload.get("items", []):
+        stars = int(item.get("stargazers_count") or 0)
+        if stars < min_stars:
+            continue
+        license_info = item.get("license") or {}
+        spdx = license_info.get("spdx_id") or ""
         results.append(
             RepoResult(
                 full_name=item.get("full_name", ""),
                 description=(item.get("description") or "").strip(),
-                stars=int(item.get("stargazers_count") or 0),
+                stars=stars,
                 url=item.get("html_url", ""),
                 default_branch=item.get("default_branch") or "main",
+                updated_at=item.get("updated_at") or "",
+                pushed_at=item.get("pushed_at") or "",
+                topics=tuple(
+                    topic for topic in (item.get("topics") or [])
+                    if isinstance(topic, str) and topic
+                ),
+                language=item.get("language") or "",
+                license=spdx if spdx and spdx != "NOASSERTION"
+                else (license_info.get("name") or ""),
             )
         )
     return results

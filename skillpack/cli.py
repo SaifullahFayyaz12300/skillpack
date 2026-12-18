@@ -15,7 +15,7 @@ from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, install_skill, list_skills, remove_skill
 from .diff import diff_skills
 from .doctor import doctor
-from .github import find_skills, install_from_github, is_github_spec
+from .github import FIND_SORTS, find_skills, install_from_github, is_github_spec
 from .graph import skill_graph
 from .lint import lint_skills
 from .lockfile import forget_install, read_lock, record_install
@@ -108,8 +108,24 @@ def _cmd_list(args: argparse.Namespace) -> int:
 
 
 def _cmd_find(args: argparse.Namespace) -> int:
+    """Search GitHub for skill packs.
+
+    --sort picks stars (default), updated, or best-match (GitHub
+    relevance); --min-stars drops repositories below a star floor;
+    --json emits {keyword, count, results} for tooling, with an
+    empty result set still valid JSON (count 0). Invalid --limit /
+    --min-stars values fail with a clear error before any request.
+    """
     keyword = " ".join(args.keyword)
-    results = find_skills(keyword, limit=args.limit)
+    results = find_skills(keyword, limit=args.limit, sort=args.sort,
+                          min_stars=args.min_stars)
+    if args.json:
+        print(json.dumps({
+            "keyword": keyword,
+            "count": len(results),
+            "results": [repo.to_dict() for repo in results],
+        }, indent=2))
+        return 0
     if not results:
         print(f"no skill packs found on GitHub for {keyword!r}")
         return 0
@@ -117,6 +133,18 @@ def _cmd_find(args: argparse.Namespace) -> int:
         print(f"{repo.full_name}  ★{repo.stars}")
         if repo.description:
             print(f"  {repo.description}")
+        details = []
+        updated = (repo.pushed_at or repo.updated_at)[:10]
+        if updated:
+            details.append(f"updated {updated}")
+        if repo.topics:
+            details.append("topics: " + ", ".join(repo.topics))
+        if repo.language:
+            details.append(repo.language)
+        if repo.license:
+            details.append(repo.license)
+        if details:
+            print("  " + " · ".join(details))
         print(f"  {repo.install_hint}")
     return 0
 
@@ -814,7 +842,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_find = sub.add_parser("find", help="search GitHub for skill packs")
     p_find.add_argument("keyword", nargs="+", help="words to search for")
     p_find.add_argument(
-        "--limit", type=int, default=10, help="maximum results (default: 10)"
+        "--limit", type=int, default=10,
+        help="maximum results, at least 1 (default: 10)",
+    )
+    p_find.add_argument(
+        "--sort", choices=FIND_SORTS, default="stars",
+        help="order results by stars, most recently updated, or "
+             "GitHub best-match relevance (default: stars)",
+    )
+    p_find.add_argument(
+        "--min-stars", type=int, default=0, metavar="N",
+        help="only show repositories with at least N stars (default: 0)",
+    )
+    p_find.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report"
     )
     p_find.set_defaults(func=_cmd_find)
 

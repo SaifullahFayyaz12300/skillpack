@@ -23,7 +23,7 @@ SUPPORTED_SHELLS = ("bash", "zsh", "fish")
 # Argument destinations whose value is a directory, a file, or free text.
 # Anything not listed here falls back to plain filename completion.
 _DIRECTORY_DESTS = {"directory", "from_skill", "path", "set_skills_dir", "target"}
-_FREE_TEXT_DESTS = {"keyword", "limit", "name"}
+_FREE_TEXT_DESTS = {"keyword", "limit", "min_stars", "name"}
 
 
 @dataclass(frozen=True)
