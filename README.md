@@ -209,6 +209,8 @@ skillpack install my-skill.skillpack.zip          # archives work too
 skillpack install github:alice/caption-skills     # straight from GitHub
 skillpack install github:alice/pack/skills/demo   # one skill inside a pack
 skillpack install github:alice/pack@v1.2.0        # pin a branch/tag/commit
+skillpack install skills/a skills/b github:alice/pack/skills/c  # batch
+skillpack install skills/a skills/b --json        # per-source JSON report
 ```
 
 The skill is validated before installing, wherever it came from. Installing
@@ -218,6 +220,15 @@ guessing. Existing skills are not overwritten unless you pass `--force`.
 Every install is recorded in `<skills-dir>/.skillpack-lock.json` — the exact
 source (local path, archive, or `github:` spec) and the skill's declared
 version — so you never have to remember where a skill came from.
+
+Several sources install in one batch: every source is attempted in
+order, one failure does not stop the rest, and a summary line reports
+how many landed (exit code `1` if any failed). `--json` reports each
+source — name, destination, version, and recorded lockfile source, or
+the error — as one object for a single source or
+`{count, installed, results}` for a batch, so scripts never parse
+human output. `--dry-run` previews a whole batch the same way
+(`{count, ready, results}`) and installs nothing.
 
 ### Preview an install before committing to it
 

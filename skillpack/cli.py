@@ -222,18 +222,81 @@ def _cmd_preview(args: argparse.Namespace) -> int:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
+    """Install one or more sources (folder, archive, or github:).
+
+    Batch installs attempt every source in order — one failure does
+    not stop the rest — then print a summary; exit 0 only when every
+    source installed (or, with --dry-run, every preview is ready).
+    --json reports each source: a single source keeps the plain
+    object shape, several sources wrap as {count, installed/ready,
+    results}. A repeated skill in one batch fails on its second
+    occurrence unless --force, exactly as installing it twice would.
+    """
     args.target = args.target or str(default_skills_dir())
+    sources = args.sources
     if args.dry_run:
-        preview = preview_install(args.source, args.target)
+        rows = []
+        all_ready = True
+        for source in sources:
+            try:
+                preview = preview_install(source, args.target)
+            except SkillpackError as exc:
+                all_ready = False
+                rows.append({"source": source, "ready": False,
+                             "status": "error", "error": str(exc)})
+                if not args.json:
+                    print(f"error: {source}: {exc}", file=sys.stderr)
+                continue
+            all_ready = all_ready and preview.ready
+            rows.append(preview.to_dict())
+            if not args.json:
+                _print_preview(preview, show_files=False)
         if args.json:
-            print(json.dumps(preview.to_dict(), indent=2))
+            payload = rows[0] if len(rows) == 1 else {
+                "count": len(rows),
+                "ready": sum(1 for r in rows if r.get("ready")),
+                "results": rows,
+            }
+            print(json.dumps(payload, indent=2))
         else:
-            _print_preview(preview, show_files=False)
             print("dry run: nothing installed")
-        return 0 if preview.ready else 1
-    dest = _install_from_source(args.source, args.target, force=args.force)
-    print(f"installed: {dest}")
-    return 0
+            if len(sources) > 1:
+                ready = sum(1 for r in rows if r.get("ready"))
+                print(f"{ready}/{len(sources)} ready to install")
+        return 0 if all_ready else 1
+    rows = []
+    failures = 0
+    for source in sources:
+        try:
+            dest = _install_from_source(source, args.target,
+                                        force=args.force)
+        except SkillpackError as exc:
+            failures += 1
+            rows.append({"source": source, "ok": False,
+                         "error": str(exc)})
+            if not args.json:
+                print(f"error: {source}: {exc}", file=sys.stderr)
+            continue
+        result = validate_skill(dest)
+        lock = read_lock(args.target)
+        entry = lock.get(dest.name)
+        rows.append({
+            "source": source, "ok": True, "name": dest.name,
+            "destination": str(dest), "version": result.version,
+            "recorded_source": entry.source if entry else None,
+        })
+        if not args.json:
+            print(f"installed: {dest}")
+    if args.json:
+        payload = rows[0] if len(rows) == 1 else {
+            "count": len(rows),
+            "installed": sum(1 for r in rows if r["ok"]),
+            "results": rows,
+        }
+        print(json.dumps(payload, indent=2))
+    elif len(sources) > 1:
+        print(f"{len(sources) - failures}/{len(sources)} installed")
+    return 0 if failures == 0 else 1
 
 
 def _cmd_update(args: argparse.Namespace) -> int:
@@ -864,8 +927,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="install a skill folder, .skillpack.zip archive, or github:owner/repo[/path]",
     )
     p_install.add_argument(
-        "source",
-        help="skill folder, .skillpack.zip archive, or github:owner/repo[/path][@ref]",
+        "sources", metavar="SOURCE", nargs="+",
+        help="one or more skill folders, .skillpack.zip archives, or "
+             "github:owner/repo[/path][@ref] specs; a batch attempts "
+             "every source and reports each result",
     )
     p_install.add_argument(
         "--target",
@@ -882,7 +947,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_install.add_argument(
         "--json", action="store_true",
-        help="machine-readable JSON report (with --dry-run)",
+        help="machine-readable JSON report of each source result",
     )
     p_install.set_defaults(func=_cmd_install)
 

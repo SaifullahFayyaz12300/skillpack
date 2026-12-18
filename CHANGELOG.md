@@ -4,6 +4,28 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-18
+
+### Added
+
+- Batch install: `skillpack install SOURCE... [--target DIR]
+  [--force] [--dry-run] [--json]` now accepts several sources at
+  once — folders, `.skillpack.zip` archives, and `github:` specs
+  mixed freely. Every source is attempted in order; one failure
+  (invalid skill, destination taken, unreadable source) is reported
+  and the rest still install, with a `N/M installed` summary and
+  exit code 1 if any source failed. A skill repeated inside one
+  batch fails on its second occurrence unless `--force`, exactly
+  as installing it twice would. `--json` now also covers real
+  installs (previously dry-run only): each result carries `source`,
+  `ok`, and on success `name`, `destination`, `version`, and the
+  `recorded_source` written to the lockfile, or `error` on failure;
+  a single source keeps the plain-object shape, a batch wraps as
+  `{count, installed, results}`. `--dry-run` previews a whole batch
+  the same way (`{count, ready, results}`, unreadable sources as
+  `status: "error"` rows) and installs nothing. Single-source
+  human output is unchanged (`installed: <path>`).
+
 ## [0.21.0] - 2026-12-18
 
 ### Added
