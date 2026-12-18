@@ -10,7 +10,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.22.0"
+__version__ = "0.23.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
@@ -31,6 +31,7 @@ from .registry import RegistryEntry, build_index, load_index, registry_path, sea
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
+from .update import UpdateReport, UpdateResult, update_skills
 from .validate import ValidationResult, validate_skill
 
 
@@ -70,6 +71,8 @@ __all__ = [
     "SkillInfo",
     "SkillNode",
     "SkillStats",
+    "UpdateReport",
+    "UpdateResult",
     "SkillpackError",
     "ValidationResult",
     "__version__",
@@ -111,6 +114,7 @@ __all__ = [
     "show_skill",
     "skill_graph",
     "unpack_skill",
+    "update_skills",
     "validate_skill",
     "write_index",
 ]

@@ -257,15 +257,54 @@ would give.
 ### Update installed skills
 
 ```bash
-skillpack update                  # re-install everything recorded
+skillpack update                  # every recorded skill
 skillpack update my-skill         # just one
+skillpack update alpha beta       # several at once
 skillpack update --target ./skills
-# updated: my-skill v1.3.0 (from github:alice/pack/skills/my-skill)
+skillpack update --dry-run        # compare versions, write nothing
+skillpack update alpha --force    # reinstall even if up-to-date
+skillpack update --json           # per-skill JSON report
+# updated: my-skill v1.2.0 -> v1.3.0 (from github:alice/pack/skills/my-skill)
+# up-to-date: other-skill v1.0.0 (from /home/you/skills/other-skill) — source version matches the installed version; --force reinstalls anyway
+# skipped: orphan v0.1.0 — no recorded source — reinstall it once to record its source
+# summary: 1 updated, 1 up-to-date, 0 would update, 0 would check, 1 skipped (no source), 0 failed
 ```
 
 `update` re-installs from the lockfile source, overwriting the installed
-copy, and refreshes the recorded version. Skills installed before the
-lockfile existed are not recorded; reinstall them once to record them.
+copy, and refreshes the recorded version. Several names update in one
+batch: every requested skill is attempted in order, one failure (unknown
+name, deleted or invalid source) is reported and the rest still update,
+and the exit code is `1` if any skill failed. With no names, every
+recorded skill updates and installed folders with no lockfile entry are
+reported `skipped` — there is no source to update them from; reinstall
+them once to record one (skills installed before the lockfile existed
+are in the same boat). A skill whose recorded local source declares the
+installed version, or an older one, is `up-to-date` and not re-installed
+— update never silently downgrades — unless `--force` reinstalls anyway
+(the escape hatch for content changed without a version bump, and for
+deliberate rollbacks). Versionless sources always reinstall, a missing
+installed folder is always restored, and a skill renamed after install
+updates under its new name rather than resurrecting the old one. The new
+copy is staged and validated before it replaces the installed one, so a
+failed update never clobbers what you have.
+
+`--dry-run` writes nothing — no skill folder, no lockfile entry. Versions
+are compared exactly as `outdated` compares them: the recorded local
+source re-read (folder or `.skillpack.zip` archive), plus the registry
+index (`--index FILE`, or the default registry when it exists). A newer
+local version reports `would update`, an equal or older one
+`up-to-date`, and a source that is gone or invalid reports the failure a
+real update would hit. GitHub sources are never fetched in a dry run: a
+registry entry proving a newer version reports `would update`, otherwise
+the honest verdict is `would check` — a real update fetches the
+repository and reinstalls, and only then knows the version (for the same
+reason a real update always fetches a GitHub source instead of trusting
+a matching registry entry, which can lag the repository). `--json` emits
+`{target, dry_run, force, count, summary, results}`, each result carrying
+`name`, `status` (`updated`, `up-to-date`, `would-update`, `would-check`,
+`skipped-no-source`, `failed`), `ok`, `source`, `previous_version`,
+`version`, `available_version`, `checked_via`, `destination`, `detail`,
+and `error`.
 
 ### Check for updates
 
@@ -279,8 +318,10 @@ skillpack outdated --json         # machine-readable report
 # summary: 3 skill(s) checked, 1 outdated, 1 up-to-date, 0 ahead, 1 unknown, 0 missing, 0 unrecorded
 ```
 
-`update` re-installs blindly; `outdated` answers first — is there
-anything newer to update *to*? — and changes nothing on disk. The
+`outdated` answers the freshness question for a whole directory
+at once — is there anything newer to update *to*? — and changes
+nothing on disk (`update --dry-run` asks the same question for the
+skills you name). The
 available version comes from re-reading the recorded local source (a
 folder's current `version`, or a `.skillpack.zip` archive's) and from
 the registry index entry of the same name (`--index FILE`, or the

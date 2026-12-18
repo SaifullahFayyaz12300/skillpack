@@ -12,20 +12,21 @@ from .audit import audit
 from .bundle import export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
-from .core import SkillpackError, init_skill, install_skill, list_skills, remove_skill
+from .core import SkillpackError, init_skill, list_skills, remove_skill
 from .diff import diff_skills
 from .doctor import doctor
-from .github import FIND_SORTS, find_skills, install_from_github, is_github_spec
+from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
 from .lint import lint_skills
-from .lockfile import forget_install, read_lock, record_install
+from .lockfile import forget_install, read_lock
 from .outdated import check_outdated
-from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
+from .pack import archive_sha256, inspect_archive, pack_skill
 from .preview import PreviewResult, preview_install
 from .registry import build_index, registry_path, search, write_index
 from .rename import rename_skill
 from .show import show_skill
 from .stats import library_stats
+from .update import install_from_source, update_skills
 from .validate import validate_skill
 
 
@@ -150,20 +151,12 @@ def _cmd_find(args: argparse.Namespace) -> int:
 
 
 def _install_from_source(source: str, target: str, force: bool) -> Path:
-    """Install from any supported source and record it in the lockfile."""
-    if is_github_spec(source):
-        dest = install_from_github(source, target, force=force)
-        recorded = source
-    else:
-        path = Path(source).expanduser()
-        if path.is_file() and path.name.endswith(ARCHIVE_SUFFIX):
-            dest = unpack_skill(path, target, force=force)
-        else:
-            dest = install_skill(path, target, force=force)
-        recorded = str(path.resolve())
-    record_install(target, dest.name, recorded,
-                   version=validate_skill(dest).version)
-    return dest
+    """Install from any supported source and record it in the lockfile.
+
+    The shared implementation lives in :mod:`skillpack.update` so
+    ``install`` and ``update`` can never drift apart.
+    """
+    return install_from_source(source, target, force=force)
 
 
 def _print_preview(preview: PreviewResult, show_files: bool) -> None:
@@ -300,33 +293,71 @@ def _cmd_install(args: argparse.Namespace) -> int:
 
 
 def _cmd_update(args: argparse.Namespace) -> int:
-    args.target = args.target or str(default_skills_dir())
-    lock = read_lock(args.target)
-    if not lock:
-        raise SkillpackError(
-            f"no installs recorded in {args.target} — install a skill "
-            "first; installs are recorded in the lockfile from then on")
-    if args.name:
-        if args.name not in lock:
-            known = ", ".join(sorted(lock))
-            raise SkillpackError(
-                f"{args.name!r} is not in the lockfile (recorded: {known})")
-        names = [args.name]
-    else:
-        names = sorted(lock)
-    failures = 0
-    for name in names:
-        entry = lock[name]
-        try:
-            dest = _install_from_source(entry.source, args.target, force=True)
-        except SkillpackError as exc:
-            failures += 1
-            print(f"FAIL  {name}: {exc}", file=sys.stderr)
-            continue
-        version = validate_skill(dest).version
-        suffix = f" v{version}" if version else ""
-        print(f"updated: {name}{suffix} (from {entry.source})")
-    return 1 if failures else 0
+    """Update skills from their recorded lockfile sources.
+
+    Several names update in one batch — every requested skill is
+    attempted, one failure does not stop the rest — and no names
+    means every recorded skill, with unrecorded installed folders
+    reported as skipped (no source to update from). A skill whose
+    recorded local source declares the installed version (or an
+    older one) is up-to-date and not re-installed, unless --force.
+    --dry-run writes nothing: versions are compared as `outdated`
+    compares them (recorded local source, plus the registry index),
+    and GitHub sources report would-check rather than being
+    fetched. --json emits {target, dry_run, force, count, summary,
+    results}. Exit code is 1 when any skill failed.
+    """
+    target = args.target or str(default_skills_dir())
+    report = update_skills(args.names or None, target,
+                           dry_run=args.dry_run, force=args.force,
+                           index=args.index)
+    if not args.names and not report.results:
+        message = (f"no installs recorded in {target} — install a skill "
+                   "first; installs are recorded in the lockfile from "
+                   "then on")
+        if args.json:
+            print(json.dumps({**report.to_dict(), "error": message},
+                             indent=2))
+        else:
+            print(f"error: {message}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if report.failed else 0
+    for result in report.results:
+        version = f" v{result.version}" if result.version else ""
+        source = f" (from {result.source})" if result.source else ""
+        if result.status == "failed":
+            print(f"FAIL  {result.name}: {result.error}", file=sys.stderr)
+        elif result.status == "updated":
+            change = (f" {result.detail}" if result.detail else version)
+            print(f"updated: {result.name}{change}{source}")
+        elif result.status == "up-to-date":
+            print(f"up-to-date: {result.name}{version}{source} "
+                  f"— {result.detail}")
+        elif result.status == "would-update":
+            change = version
+            if (result.previous_version and result.version
+                    and result.previous_version != result.version):
+                change = (f" v{result.previous_version} -> "
+                          f"v{result.version}")
+            print(f"would update: {result.name}{change}{source} "
+                  f"— {result.detail}")
+        elif result.status == "would-check":
+            print(f"would check: {result.name}{version}{source} "
+                  f"— {result.detail}")
+        else:  # skipped-no-source
+            print(f"skipped: {result.name}{version} — {result.detail}")
+    if args.dry_run:
+        print("dry run: nothing updated")
+    summary = report.summary
+    print(f"summary: {summary['updated']} updated, "
+          f"{summary['up-to-date']} up-to-date, "
+          f"{summary['would-update']} would update, "
+          f"{summary['would-check']} would check, "
+          f"{summary['skipped-no-source']} skipped (no source), "
+          f"{summary['failed']} failed")
+    return 1 if report.failed else 0
 
 
 def _cmd_outdated(args: argparse.Namespace) -> int:
@@ -976,15 +1007,39 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_update = sub.add_parser(
         "update",
-        help="re-install skills from their recorded lockfile source",
+        help="re-install skills from their recorded lockfile source "
+             "(several names at once; --dry-run compares versions "
+             "and writes nothing)",
     )
     p_update.add_argument(
-        "name", nargs="?",
-        help="skill to update (default: every recorded skill)")
+        "names", nargs="*", metavar="NAME",
+        help="skill(s) to update (default: every recorded skill; "
+             "unrecorded installed skills are reported skipped)")
     p_update.add_argument(
         "--target",
         help="skills directory to update in (default: configured "
              "skills directory, see `skillpack config`)",
+    )
+    p_update.add_argument(
+        "--dry-run", action="store_true",
+        help="compare versions (recorded local source and registry, "
+             "as `outdated` does; GitHub sources are not fetched) "
+             "and report what would update, writing nothing",
+    )
+    p_update.add_argument(
+        "--force", action="store_true",
+        help="re-install even when the recorded source declares the "
+             "installed version (or an older one)",
+    )
+    p_update.add_argument(
+        "--index", metavar="FILE",
+        help="registry index JSON to compare versions against "
+             "(default: ~/.config/skillpack/registry.json if it "
+             "exists)",
+    )
+    p_update.add_argument(
+        "--json", action="store_true",
+        help="machine-readable JSON report of each skill result",
     )
     p_update.set_defaults(func=_cmd_update)
 

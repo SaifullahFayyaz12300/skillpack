@@ -4,6 +4,52 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-18
+
+### Added
+
+- Batch update: `skillpack update [NAME...] [--target DIR]
+  [--dry-run] [--force] [--index FILE] [--json]`, mirroring batch
+  install. Several names update in one run — every requested skill
+  is attempted in order (duplicates once), one failure (unknown
+  name, deleted or invalid recorded source) is reported and the
+  rest still update, with a per-skill verdict, a summary line, and
+  exit code 1 if any skill failed. Bare `update` still updates
+  every recorded skill, and now also reports installed folders with
+  no lockfile entry as `skipped-no-source` instead of ignoring
+  them; naming an unrecorded skill reports the same skip, not a
+  failure. A skill whose recorded local source declares the
+  installed version (or an older one — update never silently
+  downgrades) is `up-to-date` and not re-installed; `--force`
+  reinstalls anyway, for content changed without a version bump
+  and for deliberate rollbacks. Versionless sources still
+  reinstall, a missing installed folder is still restored, and a
+  skill renamed after install now updates under its recorded new
+  name (staged copy renamed, folder and frontmatter together)
+  instead of resurrecting the old name beside it. Reinstalls are
+  staged and validated in a temporary folder before swapping in,
+  so a failed update never clobbers the installed copy.
+  `--dry-run` writes nothing — no skill folder, no lockfile entry,
+  not even the target directory: versions are compared as
+  `outdated` compares them (recorded local source re-read, plus
+  the registry index via `--index` or the default registry),
+  reporting `would-update` or `up-to-date`, and a gone/invalid
+  source reports the failure a real update would hit. GitHub
+  sources are never fetched in a dry run: a registry entry proving
+  a newer version reports `would-update`, otherwise the honest
+  verdict is `would-check`; a real update always fetches a GitHub
+  source rather than trusting a matching registry entry, which can
+  lag the repository. `--json` emits `{target, dry_run, force,
+  count, summary, results}` with per-skill `status`, `ok`,
+  `source`, `previous_version`, `version`, `available_version`,
+  `checked_via`, `destination`, `detail`, and `error`. Single-skill
+  human output stays recognisable (`updated: <name> v<old> ->
+  v<new> (from <source>)`), now followed by the summary line.
+  Library API: `update_skills`, `UpdateReport`, `UpdateResult`
+  (new `skillpack.update` module, which also holds the one
+  install-from-source path shared by `install` and `update`).
+  24 new tests.
+
 ## [0.22.0] - 2026-12-18
 
 ### Added
