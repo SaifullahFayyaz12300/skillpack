@@ -21,6 +21,7 @@ from .lint import lint_skills
 from .lockfile import forget_install, read_lock, record_install
 from .outdated import check_outdated
 from .pack import ARCHIVE_SUFFIX, archive_sha256, inspect_archive, pack_skill, unpack_skill
+from .preview import PreviewResult, preview_install
 from .registry import build_index, registry_path, search, write_index
 from .rename import rename_skill
 from .show import show_skill
@@ -137,8 +138,71 @@ def _install_from_source(source: str, target: str, force: bool) -> Path:
     return dest
 
 
+def _print_preview(preview: PreviewResult, show_files: bool) -> None:
+    label = preview.name + (f" v{preview.version}" if preview.version else "")
+    if preview.author:
+        label += f" by {preview.author}"
+    print(label)
+    if preview.description:
+        print(f"  {preview.description}")
+    print(f"  source: {preview.source} ({preview.source_kind})")
+    print(f"  destination: {preview.destination}")
+    if preview.errors:
+        print("  validation: INVALID")
+    elif preview.warnings:
+        print(f"  validation: valid ({len(preview.warnings)} warning(s))")
+    else:
+        print("  validation: valid")
+    for error in preview.errors:
+        print(f"  error: {error}")
+    for warning in preview.warnings:
+        print(f"  warning: {warning}")
+    print(f"  files: {len(preview.files)} file(s), "
+          f"{preview.total_size} bytes "
+          f"({_human_bytes(preview.total_size)}) total")
+    if show_files:
+        for name, size in preview.files:
+            print(f"    {name}  ({size} bytes)")
+    if preview.status == "ready":
+        print(f"  verdict: ready — run: skillpack install {preview.source}")
+    elif preview.status == "blocked-exists":
+        print("  verdict: blocked — destination already exists; "
+              "install would need --force to overwrite")
+    elif preview.status == "blocked-same-folder":
+        print("  verdict: blocked — source is already the destination folder")
+    else:
+        print("  verdict: blocked — install would refuse this invalid skill")
+
+
+def _cmd_preview(args: argparse.Namespace) -> int:
+    """Preview an install (folder, archive, or github:) read-only.
+
+    Shows the skill's identity, validation exactly as install would
+    judge it, the files and total size that would arrive, the
+    destination, and whether that spot is free. Exit 0 only when a
+    plain install would succeed; 1 when it would be blocked
+    (invalid skill, destination taken, or source already in place).
+    Nothing is written and no lockfile entry is recorded.
+    """
+    target = args.target or str(default_skills_dir())
+    preview = preview_install(args.source, target)
+    if args.json:
+        print(json.dumps(preview.to_dict(), indent=2))
+    else:
+        _print_preview(preview, show_files=args.files)
+    return 0 if preview.ready else 1
+
+
 def _cmd_install(args: argparse.Namespace) -> int:
     args.target = args.target or str(default_skills_dir())
+    if args.dry_run:
+        preview = preview_install(args.source, args.target)
+        if args.json:
+            print(json.dumps(preview.to_dict(), indent=2))
+        else:
+            _print_preview(preview, show_files=False)
+            print("dry run: nothing installed")
+        return 0 if preview.ready else 1
     dest = _install_from_source(args.source, args.target, force=args.force)
     print(f"installed: {dest}")
     return 0
@@ -716,7 +780,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, install, update, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -770,7 +834,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_install.add_argument(
         "--force", action="store_true", help="overwrite an existing skill"
     )
+    p_install.add_argument(
+        "--dry-run", action="store_true",
+        help="preview the install (identity, validation, files, "
+             "destination, conflicts) and install nothing",
+    )
+    p_install.add_argument(
+        "--json", action="store_true",
+        help="machine-readable JSON report (with --dry-run)",
+    )
     p_install.set_defaults(func=_cmd_install)
+
+    p_preview = sub.add_parser(
+        "preview",
+        help="preview installing a skill folder, archive, or "
+             "github:owner/repo[/path] without installing anything",
+    )
+    p_preview.add_argument(
+        "source",
+        help="skill folder, .skillpack.zip archive, or github:owner/repo[/path][@ref]",
+    )
+    p_preview.add_argument(
+        "--target",
+        help="skills directory it would install into (default: "
+             "configured skills directory, see `skillpack config`)",
+    )
+    p_preview.add_argument(
+        "--files", action="store_true",
+        help="list every file that would arrive, with its size",
+    )
+    p_preview.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report"
+    )
+    p_preview.set_defaults(func=_cmd_preview)
 
     p_update = sub.add_parser(
         "update",

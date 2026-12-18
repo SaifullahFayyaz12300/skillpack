@@ -2,7 +2,7 @@
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, finds, installs, updates, checks
+skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, measures, audits, graphs references
 between, and searches these folders (installed skills plus a
@@ -10,7 +10,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.19.1"
+__version__ = "0.20.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
@@ -26,6 +26,7 @@ from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
+from .preview import PreviewResult, preview_install
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
@@ -57,6 +58,7 @@ __all__ = [
     "LockEntry",
     "OutdatedEntry",
     "OutdatedReport",
+    "PreviewResult",
     "SUPPORTED_SHELLS",
     "RegistryEntry",
     "RenameResult",
@@ -102,6 +104,7 @@ __all__ = [
     "rename_skill",
     "registry_path",
     "pack_skill",
+    "preview_install",
     "parse_frontmatter",
     "search",
     "show_skill",

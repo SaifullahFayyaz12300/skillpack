@@ -208,6 +208,30 @@ Every install is recorded in `<skills-dir>/.skillpack-lock.json` — the exact
 source (local path, archive, or `github:` spec) and the skill's declared
 version — so you never have to remember where a skill came from.
 
+### Preview an install before committing to it
+
+```bash
+skillpack preview skills/my-skill                 # folder source
+skillpack preview my-skill.skillpack.zip --files  # archive, list every file
+skillpack preview github:alice/pack/skills/demo   # downloaded to a temp folder
+skillpack preview github:alice/pack --json        # machine-readable report
+skillpack install github:alice/pack --dry-run     # same preview, via install
+```
+
+`preview` answers, for every source `install` accepts, what would happen
+without doing it: the skill's name, description, version, and author;
+validation judged exactly as `install` would judge it (an invalid skill is
+reported with its errors, not refused silently); the files and total size
+that would arrive, caches excluded; the destination folder; and whether
+that spot is free. The verdict is `ready`, `blocked-invalid`,
+`blocked-exists` (install would need `--force`), or `blocked-same-folder`,
+and the exit code is 0 only when a plain install would succeed — so a
+script can gate on it. Nothing is written: no destination folder, no
+lockfile entry, not even the target directory. A source that cannot be
+read at all (missing folder, unsafe archive, a GitHub repo with several
+skills and no path to pick one) fails with the same error `install`
+would give.
+
 ### Update installed skills
 
 ```bash

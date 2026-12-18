@@ -4,6 +4,33 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-18
+
+### Added
+
+- `skillpack preview SOURCE [--target DIR] [--files] [--json]` —
+  preview an install without performing it, for every source
+  `install` accepts: a local folder, a `.skillpack.zip` archive,
+  or a `github:owner/repo[/path][@ref]` spec (downloaded to a
+  temporary folder, never into the skills directory). Reports the
+  skill's name, description, version, and author; validation
+  judged exactly as `install` would judge it, with errors and
+  warnings (an invalid skill is reported, not raised — seeing why
+  it would be refused is the point); the files and total size that
+  would arrive, caches excluded; the destination; and the source
+  string `install` would record in the lockfile. One verdict:
+  `ready`, `blocked-invalid`, `blocked-exists` (destination taken,
+  `install` would need `--force`), or `blocked-same-folder`
+  (source already is the destination). Exit 0 only when a plain
+  install would succeed, so scripts can gate on it. Nothing is
+  written — no destination folder, no lockfile entry, not even the
+  target directory. A source that cannot be read at all (missing
+  folder/archive, unsafe or malformed archive, unparseable GitHub
+  spec, a repo with no skill or several skills and no path) fails
+  with the same error `install` would give. `skillpack install
+  SOURCE --dry-run [--json]` runs the same preview. Library API:
+  `preview_install`, `PreviewResult`. 13 new tests.
+
 ## [0.19.1] - 2026-12-17
 
 ### Changed
