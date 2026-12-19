@@ -4,6 +4,27 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-19
+
+### Added
+
+- Install integrity: every `install` and `update` now records a
+  SHA-256 for each installed file in the lockfile, and the new
+  `skillpack verify [NAME...] [--target DIR] [--json]` command
+  recomputes them, naming files changed, added, or removed since
+  install — hand edits, deleted templates, and dropped-in extras
+  are visible before they bite. Statuses: `ok`, `modified`,
+  `missing` (recorded, folder gone), `no-baseline` (installed
+  before hashes existed; reinstall or `update --force` records
+  one), and `unrecorded`. Caches (`__pycache__`, `.pyc`,
+  `.DS_Store`, VCS dirs) never count as drift, symlinks are hashed
+  by link target without following them, `rename` re-records
+  hashes for the rewritten name, and export/import bundles carry
+  the hashes with the lockfile. Read-only; exit code 1 when any
+  skill is modified or missing. Library: `verify_library`,
+  `VerifyReport`, `VerifyEntry`, `hash_skill_files`; `LockEntry`
+  gains an optional `files` record (older lockfiles still read).
+
 ## [0.23.0] - 2026-12-18
 
 ### Added

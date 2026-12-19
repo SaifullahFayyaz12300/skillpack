@@ -3,9 +3,12 @@
 Every ``skillpack install`` records an entry in
 ``<skills-dir>/.skillpack-lock.json`` — skill name, the exact source it was
 installed from (a local path, an archive path, or a ``github:owner/repo``
-spec), and the skill's declared version at install time. That record is
-what makes ``skillpack update`` possible: re-install from the recorded
-source instead of the user having to remember where each skill came from.
+spec), and the skill's declared version at install time, and a SHA-256 for every
+installed file. That record is what makes ``skillpack update``
+possible (re-install from the recorded source instead of the user
+having to remember where each skill came from) and what makes
+``skillpack verify`` possible (prove the installed files are still
+exactly what was installed, or name the ones that drifted).
 
 The lockfile is plain JSON, sorted by skill name, written atomically
 (temp file + rename) so a crash mid-write cannot corrupt it. A missing
@@ -15,6 +18,7 @@ the user should see, not silently overwritten.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import dataclass
@@ -26,6 +30,40 @@ from .core import SkillpackError
 LOCK_FILENAME = ".skillpack-lock.json"
 LOCK_FORMAT = 1
 
+# Caches and VCS noise are never part of a skill's identity, so they
+# are excluded from the recorded hashes (same set pack/bundle use).
+_HASH_EXCLUDED_DIRS = {"__pycache__", ".git", ".hg", ".svn", ".pytest_cache"}
+_HASH_EXCLUDED_FILES = {".DS_Store"}
+
+
+def hash_skill_files(folder: str | Path) -> dict[str, str]:
+    """SHA-256 of every file in a skill folder, keyed by relative path.
+
+    Caches (``__pycache__``, ``.pyc`` files, ``.DS_Store``, VCS dirs)
+    are excluded so running a skill's scripts never makes it look
+    modified. Symlinks are not followed: a symlinked file is recorded
+    by the hash of its link target path, so repointing the link is
+    detected without reading outside the folder.
+    """
+    root = Path(folder)
+    hashes: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root)
+        if any(part in _HASH_EXCLUDED_DIRS for part in relative.parts):
+            continue
+        if relative.name in _HASH_EXCLUDED_FILES or \
+                relative.suffix in {".pyc", ".pyo"}:
+            continue
+        if path.is_symlink():
+            digest = hashlib.sha256(
+                b"symlink:" + os.readlink(path).encode()).hexdigest()
+        elif path.is_file():
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        else:
+            continue
+        hashes[relative.as_posix()] = digest
+    return hashes
+
 
 @dataclass
 class LockEntry:
@@ -35,14 +73,20 @@ class LockEntry:
     source: str
     version: str | None = None
     installed_at: str | None = None
+    # relpath -> sha256 at install time; None for entries recorded
+    # before hashes existed (verify reports those as no-baseline).
+    files: dict[str, str] | None = None
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             "name": self.name,
             "source": self.source,
             "version": self.version,
             "installed_at": self.installed_at,
         }
+        if self.files is not None:
+            data["files"] = dict(sorted(self.files.items()))
+        return data
 
 
 def lock_path(target_dir: str | Path) -> Path:
@@ -79,11 +123,21 @@ def read_lock(target_dir: str | Path) -> dict[str, LockEntry]:
                 f"lockfile {path} contains an entry without name/source — "
                 "fix or delete it, then reinstall to rebuild the record"
             )
+        files = item.get("files")
+        if files is not None and not (
+                isinstance(files, dict)
+                and all(isinstance(k, str) and isinstance(v, str)
+                        for k, v in files.items())):
+            raise SkillpackError(
+                f"lockfile {path} contains a malformed files record "
+                f"for {item['name']!r} — fix or delete it, then "
+                "reinstall to rebuild the record")
         entries[item["name"]] = LockEntry(
             name=item["name"],
             source=item["source"],
             version=item.get("version"),
             installed_at=item.get("installed_at"),
+            files=files,
         )
     return entries
 
@@ -110,13 +164,20 @@ def record_install(
     """Record (or refresh) the install of *name* from *source*.
 
     Returns the stored entry. Existing entries for other skills are kept.
+    When the installed folder is present its files are hashed into the
+    entry, giving ``skillpack verify`` a baseline; recording a skill
+    whose folder is absent (a remembered source) stores no hashes.
     """
     entries = read_lock(target_dir)
+    folder = Path(target_dir).expanduser() / name
+    files = (hash_skill_files(folder)
+             if folder.is_dir() and not folder.is_symlink() else None)
     entry = LockEntry(
         name=name,
         source=source,
         version=version,
         installed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        files=files,
     )
     entries[name] = entry
     _write_lock(target_dir, entries)
@@ -130,7 +191,10 @@ def rename_install(
 
     Source, version, and install time carry over unchanged — a rename
     is not a reinstall, so ``update`` keeps re-installing from the
-    same source under the new name. Returns the moved entry, or None
+    same source under the new name. File hashes are recomputed when
+    the renamed folder is present, because the rename rewrites the
+    name inside SKILL.md and the old hashes would report a false
+    modification. Returns the moved entry, or None
     when *old_name* was never recorded (nothing to move). Refuses to
     overwrite an existing entry for *new_name*.
     """
@@ -142,9 +206,13 @@ def rename_install(
     entry = entries.pop(old_name, None)
     if entry is None:
         return None
+    folder = Path(target_dir).expanduser() / new_name
+    files = (hash_skill_files(folder)
+             if folder.is_dir() and not folder.is_symlink()
+             else entry.files)
     moved = LockEntry(name=new_name, source=entry.source,
                       version=entry.version,
-                      installed_at=entry.installed_at)
+                      installed_at=entry.installed_at, files=files)
     entries[new_name] = moved
     _write_lock(target_dir, entries)
     return moved

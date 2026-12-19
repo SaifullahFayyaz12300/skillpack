@@ -28,6 +28,7 @@ from .show import show_skill
 from .stats import library_stats
 from .update import install_from_source, update_skills
 from .validate import validate_skill
+from .verify import verify_library
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
@@ -402,6 +403,46 @@ def _cmd_outdated(args: argparse.Namespace) -> int:
           f"{summary['unrecorded']} unrecorded")
     return 1 if report.any_outdated else 0
 
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    """Verify installed files against their recorded install hashes.
+
+    Exit code is 1 when any skill is modified or missing (so CI and
+    startup checks can gate on drift) and 0 otherwise — no-baseline
+    and unrecorded skills are reported but do not fail the check,
+    because there is nothing recorded to disagree with.
+    """
+    directory = args.target or str(default_skills_dir())
+    report = verify_library(directory, names=args.names or None)
+    failed = report.any_modified or report.any_missing
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if failed else 0
+    if not report.entries:
+        print(f"no skills found in {directory}")
+        return 0
+    labels = {"ok": "OK", "modified": "MODIFIED", "missing": "MISSING",
+              "no-baseline": "NO-BASELINE", "unrecorded": "UNRECORDED"}
+    for entry in report.entries:
+        print(f"{labels[entry.status]:<12}  {entry.name}")
+        for rel in entry.changed:
+            print(f"              changed: {rel}")
+        for rel in entry.removed:
+            print(f"              removed: {rel}")
+        for rel in entry.added:
+            print(f"              added:   {rel}")
+        if entry.detail:
+            print(f"              {entry.detail}")
+        if entry.status == "modified":
+            print(f"              reinstall to restore: "
+                  f"skillpack update {entry.name} --force")
+    summary = report.summary
+    print(f"summary: {summary['total']} skill(s) checked, "
+          f"{summary['ok']} ok, {summary['modified']} modified, "
+          f"{summary['missing']} missing, "
+          f"{summary['no-baseline']} no-baseline, "
+          f"{summary['unrecorded']} unrecorded")
+    return 1 if failed else 0
 
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
@@ -1058,6 +1099,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_outdated.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_outdated.set_defaults(func=_cmd_outdated)
+
+    p_verify = sub.add_parser(
+        "verify",
+        help="verify installed files against the hashes recorded at "
+             "install time, naming anything that drifted")
+    p_verify.add_argument(
+        "names", nargs="*", metavar="NAME",
+        help="skills to verify (default: every recorded and "
+             "installed skill)")
+    p_verify.add_argument(
+        "--target", metavar="DIR",
+        help="skills directory to verify (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_verify.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_verify.set_defaults(func=_cmd_verify)
 
     p_stats = sub.add_parser(
         "stats",

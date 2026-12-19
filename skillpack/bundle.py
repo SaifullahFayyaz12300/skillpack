@@ -290,10 +290,18 @@ def _parse_bundled_lock(zf: zipfile.ZipFile) -> dict[str, LockEntry]:
             raise SkillpackError(
                 f"bundled {LOCK_FILENAME} contains an entry without "
                 "name/source")
+        files = item.get("files")
+        if files is not None and not (
+                isinstance(files, dict)
+                and all(isinstance(k, str) and isinstance(v, str)
+                        for k, v in files.items())):
+            raise SkillpackError(
+                f"bundled {LOCK_FILENAME} contains a malformed files "
+                f"record for {item['name']!r}")
         entries[item["name"]] = LockEntry(
             name=item["name"], source=item["source"],
             version=item.get("version"),
-            installed_at=item.get("installed_at"))
+            installed_at=item.get("installed_at"), files=files)
     return entries
 
 

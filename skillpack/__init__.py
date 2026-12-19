@@ -4,13 +4,14 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
-imports, configures, renames, removes, measures, audits, graphs references
+imports, configures, renames, removes, measures, audits, verifies
+installed files against their install hashes, graphs references
 between, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.23.0"
+__version__ = "0.24.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
@@ -21,7 +22,7 @@ from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
-from .lockfile import LOCK_FILENAME, LockEntry, forget_install, read_lock, record_install, rename_install
+from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import FIND_SORTS, GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
@@ -33,6 +34,7 @@ from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
 from .update import UpdateReport, UpdateResult, update_skills
 from .validate import ValidationResult, validate_skill
+from .verify import VerifyEntry, VerifyReport, verify_library
 
 
 __all__ = [
@@ -75,6 +77,8 @@ __all__ = [
     "UpdateResult",
     "SkillpackError",
     "ValidationResult",
+    "VerifyEntry",
+    "VerifyReport",
     "__version__",
     "archive_sha256",
     "audit",
@@ -93,6 +97,7 @@ __all__ = [
     "find_skills",
     "forget_install",
     "generate_completion",
+    "hash_skill_files",
     "import_bundle",
     "install_from_github",
     "library_stats",
@@ -116,5 +121,6 @@ __all__ = [
     "unpack_skill",
     "update_skills",
     "validate_skill",
+    "verify_library",
     "write_index",
 ]

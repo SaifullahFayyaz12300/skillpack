@@ -1,7 +1,8 @@
 # skillpack
 
 Scaffold, validate, lint, list, show, find, search, install, update, check for outdated
-skills, measure library stats, rename, remove, doctor, audit, graph how skills
+skills, verify installed files against their install hashes, measure library
+stats, rename, remove, doctor, audit, graph how skills
 reference each other, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
 for AI assistants.
@@ -336,6 +337,33 @@ reinstall once to record it). Exit code is `1` when any skill is
 outdated and `0` otherwise — `UNKNOWN`/`MISSING` are reported but do
 not fail the check — so it drops into CI or a startup check as-is.
 
+### Verify installed files have not drifted
+
+```bash
+skillpack verify                  # configured skills directory
+skillpack verify credit-saver     # just the named skills
+skillpack verify --target ./skills --json
+# OK            credit-saver
+# MODIFIED      video-captions
+#               changed: SKILL.md
+#               added:   notes.txt
+#               reinstall to restore: skillpack update video-captions --force
+# summary: 2 skill(s) checked, 1 ok, 1 modified, 0 missing, 0 no-baseline, 0 unrecorded
+```
+
+`outdated` asks whether something newer exists; `verify` asks whether
+what is installed is still what was installed. Every `install` and
+`update` records a SHA-256 for each installed file in the lockfile,
+and `verify` recomputes them, naming files that were changed, added,
+or removed since — a hand-edited SKILL.md, a deleted template, an
+extra file dropped into the folder. Caches (`__pycache__`, `.pyc`,
+`.DS_Store`) never count as drift, and `rename` re-records the hashes
+for the rewritten name. Other statuses: `MISSING` (lockfile entry,
+folder gone), `NO-BASELINE` (installed before hashes were recorded —
+reinstall or `update --force` once to record one), and `UNRECORDED`
+(folder with no lockfile entry). Read-only; exit code is `1` when any
+skill is modified or missing, so it gates CI or a startup check.
+
 ### Measure your library
 
 ```bash
@@ -606,7 +634,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
+`install`, `update`, `outdated`, `verify`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
 `graph`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in
@@ -699,7 +727,7 @@ from skillpack import (audit, build_index, check_outdated, diff_skills, doctor, 
                        install_from_github,
                        read_lock, record_install, rename_skill, search, show_skill,
                        install_skill, library_stats, list_skills, pack_skill,
-                       skill_graph, validate_skill)
+                       skill_graph, validate_skill, verify_library)
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
@@ -720,6 +748,8 @@ detail = show_skill("demo", "~/.config/skills")  # one installed skill, in detai
 print(detail.ok, detail.source, detail.file_count, detail.bytes)
 gate = audit("~/.config/skills")  # validate + doctor + lint, one grade
 print(gate.grade, gate.healthy(strict=True))
+integrity = verify_library("~/.config/skills")  # files still as installed?
+print(integrity.any_modified, integrity.summary)
 web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
 packs = find_skills("captions", sort="updated", min_stars=10)  # GitHub finder
