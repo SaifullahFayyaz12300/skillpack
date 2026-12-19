@@ -1,7 +1,8 @@
 # skillpack
 
 Scaffold, validate, lint, list, show, find, search, install, update, check for outdated
-skills, verify installed files against their install hashes, measure library
+skills, verify installed files against their install hashes, freeze and
+restore a library recipe, measure library
 stats, rename, remove, doctor, audit, graph how skills
 reference each other, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
@@ -364,6 +365,32 @@ reinstall or `update --force` once to record one), and `UNRECORDED`
 (folder with no lockfile entry). Read-only; exit code is `1` when any
 skill is modified or missing, so it gates CI or a startup check.
 
+### Freeze a library recipe, restore it anywhere
+
+```bash
+skillpack freeze --output skills-freeze.json   # name/source/version per skill
+skillpack freeze > skills-freeze.json          # or pipe the JSON
+skillpack restore skills-freeze.json --target ./skills --dry-run
+skillpack restore skills-freeze.json --target ./skills
+# INSTALLED  credit-saver — installed to ./skills/credit-saver
+# SKIPPED    thumbnail-design — already installed (pass --force to overwrite)
+# summary: 2 skill(s), 1 installed, 1 skipped, 0 failed
+```
+
+`export` backs up the folders themselves; `freeze` records only the
+recipe — each skill's name, recorded source, and version — as one
+small JSON file you can commit, share, or carry to a new machine.
+`restore` re-installs every entry from its recorded source (local
+folder, archive, or `github:` spec) through the same path as
+`install`, so validation, lockfile recording, and file hashes behave
+exactly as a manual install. Every entry is attempted, one dead
+source never blocks the rest, already-installed skills are skipped
+unless `--force`, and a source that now declares a different skill
+name than the freeze recorded is refused before anything installs.
+Folders with no lockfile entry have no source to freeze, so they are
+named as unrecorded instead of silently dropped. Exit code is `1`
+when a freeze would be empty or any restore entry failed.
+
 ### Measure your library
 
 ```bash
@@ -634,7 +661,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `verify`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
+`install`, `update`, `outdated`, `verify`, `freeze`, `restore`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
 `graph`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in

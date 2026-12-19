@@ -5,13 +5,14 @@ frontmatter (``name`` and ``description``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, measures, audits, verifies
-installed files against their install hashes, graphs references
+installed files against their install hashes, freezes and
+restores a library recipe, graphs references
 between, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.24.0"
+__version__ = "0.25.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
@@ -20,6 +21,8 @@ from .config import Config, config_path, default_skills_dir, load_config, set_sk
 from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills, remove_skill
 from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
+from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
+                     freeze_library, read_freeze, restore_freeze, write_freeze)
 from .frontmatter import FrontmatterError, parse_frontmatter
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
@@ -48,6 +51,8 @@ __all__ = [
     "DoctorReport",
     "ExportResult",
     "FIND_SORTS",
+    "FreezeEntry",
+    "FreezeReport",
     "FileDiff",
     "FrontmatterChange",
     "FrontmatterError",
@@ -67,6 +72,8 @@ __all__ = [
     "RegistryEntry",
     "RenameResult",
     "RepoResult",
+    "RestoreEntry",
+    "RestoreReport",
     "SkillAudit",
     "SkillDetail",
     "SkillFile",
@@ -121,6 +128,10 @@ __all__ = [
     "unpack_skill",
     "update_skills",
     "validate_skill",
+    "freeze_library",
+    "read_freeze",
+    "restore_freeze",
     "verify_library",
+    "write_freeze",
     "write_index",
 ]

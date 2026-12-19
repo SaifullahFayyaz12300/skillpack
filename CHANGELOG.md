@@ -4,6 +4,31 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-19
+
+### Added
+
+- Library recipe: `skillpack freeze [--target DIR] [--output FILE]
+  [--force] [--json]` records each installed skill's name, recorded
+  source, and version as one small JSON file (stdout when no
+  `--output`, so it pipes), and `skillpack restore FILE [--target
+  DIR] [--dry-run] [--force] [--json]` re-installs every entry from
+  its recorded source — local folder, archive, or `github:` spec —
+  through the same install path as `install`/`update`, so
+  validation, lockfile recording, and install hashes behave exactly
+  as a manual install. Where `export` backs up the folders, freeze
+  is the shareable recipe: commit it, carry it to a new machine,
+  rebuild the same library. Every entry is attempted (one dead
+  source never blocks the rest), already-installed skills are
+  skipped unless `--force`, `--dry-run` previews and writes
+  nothing, and a source that now declares a different skill name
+  than the freeze recorded is refused before installing. Folders
+  with no lockfile entry are named as unrecorded rather than
+  silently dropped. Exit code 1 when a freeze would be empty or
+  any restore entry failed. Library: `freeze_library`,
+  `write_freeze`, `read_freeze`, `restore_freeze`, `FreezeEntry`,
+  `FreezeReport`, `RestoreEntry`, `RestoreReport`.
+
 ## [0.24.0] - 2026-12-19
 
 ### Added

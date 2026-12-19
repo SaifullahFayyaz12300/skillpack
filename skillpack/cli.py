@@ -15,6 +15,7 @@ from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, list_skills, remove_skill
 from .diff import diff_skills
 from .doctor import doctor
+from .freeze import freeze_library, restore_freeze, write_freeze
 from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
 from .lint import lint_skills
@@ -933,6 +934,67 @@ def _cmd_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_freeze(args: argparse.Namespace) -> int:
+    """Write the library recipe (name/source/version per skill).
+
+    Without --output the freeze JSON goes to stdout so it can be
+    piped or redirected; unrecorded folders are named on stderr
+    because they have no recorded source to freeze. Exit code is 1
+    when nothing could be frozen, so scripts notice an empty recipe.
+    """
+    target = args.target or str(default_skills_dir())
+    report = freeze_library(target)
+    for name in report.unrecorded:
+        print(f"WARN  {name}: installed but unrecorded — reinstall it "
+              "once to record its source, or use `skillpack export` "
+              "for a full backup", file=sys.stderr)
+    if args.output:
+        destination = write_freeze(report, args.output, force=args.force)
+        if args.json:
+            payload = report.to_dict()
+            payload["output"] = str(destination)
+            payload["unrecorded"] = report.unrecorded
+            print(json.dumps(payload, indent=2))
+        else:
+            print(f"froze {len(report.entries)} skill(s) from {target} "
+                  f"-> {destination}")
+            for entry in report.entries:
+                label = entry.name + (f" v{entry.version}"
+                                      if entry.version else "")
+                print(f"  {label} (from {entry.source})")
+            print(f"restore with: skillpack restore {destination}")
+    else:
+        print(json.dumps(report.to_dict(), indent=2))
+    return 0 if report.entries else 1
+
+
+def _cmd_restore(args: argparse.Namespace) -> int:
+    """Re-install every skill in a freeze file from its recorded source.
+
+    Every entry is attempted; already-installed skills are skipped
+    unless --force, --dry-run previews without writing, and the
+    exit code is 1 when any entry failed.
+    """
+    target = args.target or str(default_skills_dir())
+    report = restore_freeze(args.file, target, dry_run=args.dry_run,
+                            force=args.force)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if report.failures else 0
+    labels = {"installed": "INSTALLED", "ready": "READY",
+              "skipped-exists": "SKIPPED", "failed": "FAILED"}
+    for entry in report.entries:
+        label = entry.name + (f" v{entry.version}" if entry.version else "")
+        print(f"{labels[entry.status]:<9}  {label} — {entry.detail}")
+    data = report.to_dict()
+    verb = "ready" if args.dry_run else "installed"
+    print(f"summary: {data['count']} skill(s), {data['installed']} {verb}, "
+          f"{data['skipped']} skipped, {data['failed']} failed")
+    if args.dry_run:
+        print("dry run: nothing installed")
+    return 1 if report.failures else 0
+
+
 def _cmd_completion(args: argparse.Namespace) -> int:
     # Generated from a fresh parser so the script always matches this CLI,
     # including the completion subcommand itself.
@@ -944,7 +1006,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
         description="Scaffold, validate, lint, list, show, find, search, preview, install, update, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
-        "generate shell completions for reusable skills for AI assistants.",
+        "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1354,6 +1416,41 @@ def build_parser() -> argparse.ArgumentParser:
     p_import.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_import.set_defaults(func=_cmd_import)
+
+    p_freeze = sub.add_parser(
+        "freeze",
+        help="write a recipe (name/source/version) for a skills directory")
+    p_freeze.add_argument(
+        "--target",
+        help="skills directory to freeze (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_freeze.add_argument(
+        "--output", "-o", metavar="FILE",
+        help="freeze file to write (default: print JSON to stdout)")
+    p_freeze.add_argument(
+        "--force", action="store_true",
+        help="overwrite the output file if it already exists")
+    p_freeze.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_freeze.set_defaults(func=_cmd_freeze)
+
+    p_restore = sub.add_parser(
+        "restore",
+        help="re-install every skill in a freeze file from its source")
+    p_restore.add_argument("file", help="freeze file made by `skillpack freeze`")
+    p_restore.add_argument(
+        "--target",
+        help="skills directory to restore into (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_restore.add_argument(
+        "--dry-run", action="store_true",
+        help="preview every entry without installing anything")
+    p_restore.add_argument(
+        "--force", action="store_true",
+        help="overwrite skills that are already installed")
+    p_restore.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_restore.set_defaults(func=_cmd_restore)
 
     p_completion = sub.add_parser(
         "completion", help="print a shell completion script")
