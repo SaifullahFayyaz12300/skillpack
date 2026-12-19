@@ -4,6 +4,38 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-19
+
+### Added
+
+- Pin a known-good version: `skillpack pin NAME... [--target DIR]
+  [--json]` marks a recorded install pinned in the lockfile, and
+  `skillpack update` then skips it (status `pinned`, dry runs
+  included, summary and `--json` included) whatever its source now
+  holds — a bulk update can never move a skill you deliberately
+  froze. `update --force` is the explicit override and keeps the
+  pin, so the next plain update skips it again; `skillpack unpin
+  NAME...` removes the hold, and bare `skillpack pin` (or
+  `pin --list`) lists the pins. Only recorded installs can be
+  pinned (the pin lives in the lockfile entry; an unrecorded folder
+  is told to reinstall once to record its source), pinning requires
+  the folder to be present while unpinning works from the entry
+  alone, and both are idempotent — already-pinned / not-pinned is a
+  reported no-op. Batches attempt every name; exit code 1 when any
+  name failed. `outdated` still reports a pinned skill's freshness
+  (`pinned: true` in JSON, `[pinned]` marker in text) but a pinned
+  outdated skill alone no longer makes it exit 1 — a deliberate
+  hold is not an action item; only unpinned outdated skills fail
+  the check (`any_outdated` follows the same rule,
+  `any_pinned_outdated` is new). The pin survives reinstalls,
+  forced updates, renames, and export/import bundles, `show`
+  reports it, and `LockEntry` gains `pinned` (serialized only when
+  true, so pre-pin lockfiles read back unpinned and unpinned
+  entries are unchanged). Library: `pin_skill`, `unpin_skill`,
+  `pin_skills`, `unpin_skills`, `list_pins`, `pinned_names`,
+  `PinResult`, `PinReport`; `record_install` preserves the pin
+  unless `pinned=` is passed explicitly.
+
 ## [0.25.0] - 2026-12-19
 
 ### Added

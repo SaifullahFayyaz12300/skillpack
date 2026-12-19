@@ -23,6 +23,10 @@ Verdicts, one per skill:
   re-installs anyway — the escape hatch for content changed without
   a version bump, and for deliberate rollbacks. A missing installed
   folder is always re-installed, whatever the versions say.
+- ``pinned`` — the user pinned this install (``skillpack pin``) to
+  a known-good version, so update leaves it exactly as it is, in a
+  dry run too. ``--force`` is the explicit override and proceeds;
+  the pin itself is kept, so the next plain update skips it again.
 - ``skipped-no-source`` — installed, but no lockfile entry records
   where it came from.
 - ``failed`` — with the reason: an unknown name, a recorded source
@@ -72,7 +76,7 @@ from .validate import validate_skill
 
 #: Every status a result can carry, in report-summary order.
 STATUSES = ("updated", "up-to-date", "would-update", "would-check",
-            "skipped-no-source", "failed")
+            "pinned", "skipped-no-source", "failed")
 
 
 @dataclass
@@ -97,6 +101,7 @@ class UpdateResult:
     destination: str | None = None
     detail: str = ""
     error: str | None = None
+    pinned: bool = False
 
     @property
     def ok(self) -> bool:
@@ -116,6 +121,7 @@ class UpdateResult:
             "destination": self.destination,
             "detail": self.detail,
             "error": self.error,
+            "pinned": self.pinned,
         }
 
 
@@ -277,6 +283,20 @@ def _update_one(name, root, lock, folders, freshness, *, dry_run, force):
         result.error = f"{name!r} is not in the lockfile (recorded: {known})"
         return result
 
+    result.pinned = entry.pinned
+    if entry.pinned and not force:
+        # A pin is checked before the source is even inspected: a
+        # pinned skill stays put whatever its source now holds (or
+        # whether the source still exists at all).
+        result.status = "pinned"
+        held = (f" at v{installed_version}" if installed_version
+                else "")
+        result.detail = (
+            f"pinned{held} — update skipped; "
+            f"`skillpack unpin {name}` to let it move, "
+            "or --force to update anyway (pin kept)")
+        return result
+
     if is_github_spec(entry.source):
         return _update_github(result, entry, root,
                               dry_run=dry_run, force=force)
@@ -416,4 +436,9 @@ def _reinstall(result, entry, root):
             and result.previous_version != result.version):
         result.detail = (f"v{result.previous_version} -> "
                          f"v{result.version}")
+    if entry.pinned:
+        # Only reachable via --force; record_install kept the pin.
+        result.detail = "; ".join(part for part in (
+            result.detail,
+            "updated despite the pin (--force); pin kept") if part)
     return result

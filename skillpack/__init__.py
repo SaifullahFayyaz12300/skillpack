@@ -2,7 +2,7 @@
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, checks
+skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, pins known-good versions against updates, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, measures, audits, verifies
 installed files against their install hashes, freezes and
@@ -12,7 +12,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.25.0"
+__version__ = "0.26.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
@@ -30,6 +30,7 @@ from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import FIND_SORTS, GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
+from .pin import PinReport, PinResult, list_pins, pin_skill, pin_skills, pinned_names, unpin_skill, unpin_skills
 from .preview import PreviewResult, preview_install
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
 from .rename import RenameResult, rename_skill
@@ -67,6 +68,8 @@ __all__ = [
     "LockEntry",
     "OutdatedEntry",
     "OutdatedReport",
+    "PinReport",
+    "PinResult",
     "PreviewResult",
     "SUPPORTED_SHELLS",
     "RegistryEntry",
@@ -110,6 +113,7 @@ __all__ = [
     "library_stats",
     "lint_skill",
     "lint_skills",
+    "list_pins",
     "list_skills",
     "load_index",
     "parse_github_source",
@@ -122,10 +126,15 @@ __all__ = [
     "pack_skill",
     "preview_install",
     "parse_frontmatter",
+    "pin_skill",
+    "pin_skills",
+    "pinned_names",
     "search",
     "show_skill",
     "skill_graph",
     "unpack_skill",
+    "unpin_skill",
+    "unpin_skills",
     "update_skills",
     "validate_skill",
     "freeze_library",

@@ -112,6 +112,11 @@ class SkillDetail:
         return self.lock_entry.installed_at if self.lock_entry else None
 
     @property
+    def pinned(self) -> bool:
+        """True when pinned against updates (`skillpack pin`)."""
+        return bool(self.lock_entry and self.lock_entry.pinned)
+
+    @property
     def file_count(self) -> int:
         return len(self.files)
 
@@ -139,6 +144,7 @@ class SkillDetail:
             "source": self.source,
             "installed_version": self.installed_version,
             "installed_at": self.installed_at,
+            "pinned": self.pinned,
             "ok": self.ok,
             "errors": list(self.errors),
             "warnings": list(self.warnings),

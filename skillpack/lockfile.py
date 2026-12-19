@@ -4,7 +4,8 @@ Every ``skillpack install`` records an entry in
 ``<skills-dir>/.skillpack-lock.json`` — skill name, the exact source it was
 installed from (a local path, an archive path, or a ``github:owner/repo``
 spec), and the skill's declared version at install time, and a SHA-256 for every
-installed file. That record is what makes ``skillpack update``
+installed file. An entry may also carry a pin (``skillpack pin``):
+a known-good version ``update`` must skip. That record is what makes ``skillpack update``
 possible (re-install from the recorded source instead of the user
 having to remember where each skill came from) and what makes
 ``skillpack verify`` possible (prove the installed files are still
@@ -76,6 +77,11 @@ class LockEntry:
     # relpath -> sha256 at install time; None for entries recorded
     # before hashes existed (verify reports those as no-baseline).
     files: dict[str, str] | None = None
+    # True when the user pinned this install (`skillpack pin`):
+    # `update` skips it unless --force. Serialized only when True,
+    # so unpinned entries (and pre-pin lockfiles) stay byte-identical
+    # in shape; a missing key reads back as False.
+    pinned: bool = False
 
     def to_dict(self) -> dict:
         data = {
@@ -86,6 +92,8 @@ class LockEntry:
         }
         if self.files is not None:
             data["files"] = dict(sorted(self.files.items()))
+        if self.pinned:
+            data["pinned"] = True
         return data
 
 
@@ -132,12 +140,19 @@ def read_lock(target_dir: str | Path) -> dict[str, LockEntry]:
                 f"lockfile {path} contains a malformed files record "
                 f"for {item['name']!r} — fix or delete it, then "
                 "reinstall to rebuild the record")
+        pinned = item.get("pinned", False)
+        if not isinstance(pinned, bool):
+            raise SkillpackError(
+                f"lockfile {path} contains a malformed pinned flag "
+                f"for {item['name']!r} — fix or delete it, then "
+                "reinstall to rebuild the record")
         entries[item["name"]] = LockEntry(
             name=item["name"],
             source=item["source"],
             version=item.get("version"),
             installed_at=item.get("installed_at"),
             files=files,
+            pinned=pinned,
         )
     return entries
 
@@ -160,6 +175,7 @@ def record_install(
     name: str,
     source: str,
     version: str | None = None,
+    pinned: bool | None = None,
 ) -> LockEntry:
     """Record (or refresh) the install of *name* from *source*.
 
@@ -167,8 +183,14 @@ def record_install(
     When the installed folder is present its files are hashed into the
     entry, giving ``skillpack verify`` a baseline; recording a skill
     whose folder is absent (a remembered source) stores no hashes.
+    The pin state survives a re-record (reinstall, ``update --force``)
+    unless *pinned* is passed explicitly — refreshing where a skill
+    came from must never silently unpin a known-good version.
     """
     entries = read_lock(target_dir)
+    if pinned is None:
+        existing = entries.get(name)
+        pinned = existing.pinned if existing is not None else False
     folder = Path(target_dir).expanduser() / name
     files = (hash_skill_files(folder)
              if folder.is_dir() and not folder.is_symlink() else None)
@@ -178,6 +200,7 @@ def record_install(
         version=version,
         installed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         files=files,
+        pinned=pinned,
     )
     entries[name] = entry
     _write_lock(target_dir, entries)
@@ -212,7 +235,8 @@ def rename_install(
              else entry.files)
     moved = LockEntry(name=new_name, source=entry.source,
                       version=entry.version,
-                      installed_at=entry.installed_at, files=files)
+                      installed_at=entry.installed_at, files=files,
+                      pinned=entry.pinned)
     entries[new_name] = moved
     _write_lock(target_dir, entries)
     return moved

@@ -22,6 +22,7 @@ from .lint import lint_skills
 from .lockfile import forget_install, read_lock
 from .outdated import check_outdated
 from .pack import archive_sha256, inspect_archive, pack_skill
+from .pin import list_pins, pin_skills, unpin_skills
 from .preview import PreviewResult, preview_install
 from .registry import build_index, registry_path, search, write_index
 from .rename import rename_skill
@@ -303,6 +304,8 @@ def _cmd_update(args: argparse.Namespace) -> int:
     reported as skipped (no source to update from). A skill whose
     recorded local source declares the installed version (or an
     older one) is up-to-date and not re-installed, unless --force.
+    A pinned skill (`skillpack pin`) is skipped whatever its source
+    holds, unless --force (which updates it and keeps the pin).
     --dry-run writes nothing: versions are compared as `outdated`
     compares them (recorded local source, plus the registry index),
     and GitHub sources report would-check rather than being
@@ -345,6 +348,9 @@ def _cmd_update(args: argparse.Namespace) -> int:
                           f"v{result.version}")
             print(f"would update: {result.name}{change}{source} "
                   f"— {result.detail}")
+        elif result.status == "pinned":
+            print(f"pinned: {result.name}{version}{source} "
+                  f"— {result.detail}")
         elif result.status == "would-check":
             print(f"would check: {result.name}{version}{source} "
                   f"— {result.detail}")
@@ -357,6 +363,7 @@ def _cmd_update(args: argparse.Namespace) -> int:
           f"{summary['up-to-date']} up-to-date, "
           f"{summary['would-update']} would update, "
           f"{summary['would-check']} would check, "
+          f"{summary['pinned']} pinned, "
           f"{summary['skipped-no-source']} skipped (no source), "
           f"{summary['failed']} failed")
     return 1 if report.failed else 0
@@ -365,9 +372,10 @@ def _cmd_update(args: argparse.Namespace) -> int:
 def _cmd_outdated(args: argparse.Namespace) -> int:
     """Report newer versions available, updating nothing.
 
-    Exit code is 1 when any skill is outdated (so CI/startup checks
-    can gate on it) and 0 otherwise — missing/unknown entries are
-    reported but do not fail the check.
+    Exit code is 1 when any *unpinned* skill is outdated (so
+    CI/startup checks can gate on it) and 0 otherwise — a pinned
+    outdated skill is a deliberate hold (marked [pinned]), and
+    missing/unknown entries are reported but do not fail the check.
     """
     directory = args.directory or str(default_skills_dir())
     report = check_outdated(directory, index=args.index)
@@ -381,21 +389,22 @@ def _cmd_outdated(args: argparse.Namespace) -> int:
         installed = (f" v{entry.installed_version}"
                      if entry.installed_version else "")
         detail = f" — {entry.detail}" if entry.detail else ""
+        marker = " [pinned]" if entry.pinned else ""
         if entry.status == "outdated":
             hint = (f"; run: skillpack update {entry.name}"
-                    if entry.source else "")
-            print(f"{'OUTDATED':<8}  {entry.name} "
+                    if entry.source and not entry.pinned else "")
+            print(f"{'OUTDATED':<8}  {entry.name}{marker} "
                   f"{entry.installed_version} -> {entry.available_version} "
                   f"(from {entry.checked_via}{hint}){detail}")
         elif entry.status == "up-to-date":
-            print(f"{'OK':<8}  {entry.name}{installed}{detail}")
+            print(f"{'OK':<8}  {entry.name}{marker}{installed}{detail}")
         elif entry.status == "ahead":
-            print(f"{'AHEAD':<8}  {entry.name}{installed} "
+            print(f"{'AHEAD':<8}  {entry.name}{marker}{installed} "
                   f"(available v{entry.available_version} "
                   f"from {entry.checked_via}){detail}")
         else:
             label = entry.status.upper()
-            print(f"{label:<8}  {entry.name}{installed}{detail}")
+            print(f"{label:<8}  {entry.name}{marker}{installed}{detail}")
     summary = report.summary
     print(f"summary: {summary['total']} skill(s) checked, "
           f"{summary['outdated']} outdated, "
@@ -403,6 +412,76 @@ def _cmd_outdated(args: argparse.Namespace) -> int:
           f"{summary['unknown']} unknown, {summary['missing']} missing, "
           f"{summary['unrecorded']} unrecorded")
     return 1 if report.any_outdated else 0
+
+
+
+def _cmd_pin(args: argparse.Namespace) -> int:
+    """Pin installed skills against updates, or list the pins.
+
+    `pin NAME...` marks recorded installs pinned in the lockfile;
+    `update` then skips them unless --force. Bare `pin` (or
+    `pin --list`) lists the pinned skills instead. Every named skill
+    is attempted; already-pinned is a reported no-op, not a failure.
+    Exit code is 1 when any named skill could not be pinned.
+    """
+    target = args.target or str(default_skills_dir())
+    if args.list or not args.names:
+        if args.list and args.names:
+            print("error: pin --list takes no skill names",
+                  file=sys.stderr)
+            return 2
+        pins = list_pins(target)
+        if args.json:
+            print(json.dumps({
+                "target": target,
+                "count": len(pins),
+                "pinned": [pin.to_dict() for pin in pins],
+            }, indent=2))
+            return 0
+        if not pins:
+            print(f"no pinned skills in {target}")
+            return 0
+        for pin in pins:
+            version = f" v{pin.version}" if pin.version else ""
+            source = f" (from {pin.source})" if pin.source else ""
+            print(f"pinned: {pin.name}{version}{source}")
+        print(f"summary: {len(pins)} pinned skill(s)")
+        return 0
+    return _run_pin_batch(pin_skills(args.names, target), args.json)
+
+
+def _cmd_unpin(args: argparse.Namespace) -> int:
+    """Remove pins so `update` refreshes those skills again.
+
+    Every named skill is attempted; not-pinned is a reported no-op,
+    not a failure. Exit code is 1 when any named skill could not be
+    unpinned (no lockfile entry).
+    """
+    target = args.target or str(default_skills_dir())
+    return _run_pin_batch(unpin_skills(args.names, target), args.json)
+
+
+def _run_pin_batch(report, as_json: bool) -> int:
+    if as_json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if report.failed else 0
+    for result in report.results:
+        version = f" v{result.version}" if result.version else ""
+        if result.status == "failed":
+            print(f"FAIL  {result.name}: {result.error}",
+                  file=sys.stderr)
+        elif result.changed:
+            print(f"{result.status}: {result.name}{version} "
+                  f"— {result.detail}")
+        else:
+            print(f"{result.status}: {result.name}{version} "
+                  f"— {result.detail}")
+    summary = report.summary
+    verb = "pinned" if report.action == "pin" else "unpinned"
+    print(f"summary: {summary['changed']} {verb}, "
+          f"{summary['unchanged']} unchanged, "
+          f"{summary['failed']} failed")
+    return 1 if report.failed else 0
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
@@ -595,6 +674,10 @@ def _cmd_show(args: argparse.Namespace) -> int:
         if detail.installed_at:
             suffix += f" at {detail.installed_at}"
         print(f"  source: {detail.source}{suffix})")
+        if detail.pinned:
+            print("  pinned: yes — update skips it "
+                  f"(`skillpack unpin {detail.name}` to let it move, "
+                  "or update --force)")
     else:
         print("  source: unrecorded (no lockfile entry — "
               "reinstall to record it)")
@@ -861,7 +944,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, outdated, show, rename, remove, doctor, audit, graph, "
+    print("install, update, pin, unpin, outdated, show, rename, remove, doctor, audit, graph, "
           "list, export, and import use this directory when none is given")
     return 0
 
@@ -1005,7 +1088,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1132,7 +1215,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_update.add_argument(
         "--force", action="store_true",
         help="re-install even when the recorded source declares the "
-             "installed version (or an older one)",
+             "installed version (or an older one), and update pinned "
+             "skills too (the pin itself is kept)",
     )
     p_update.add_argument(
         "--index", metavar="FILE",
@@ -1177,6 +1261,38 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_verify.set_defaults(func=_cmd_verify)
+
+    p_pin = sub.add_parser(
+        "pin",
+        help="pin installed skills to their current version so "
+             "`update` skips them (no names, or --list, lists pins)")
+    p_pin.add_argument(
+        "names", nargs="*", metavar="NAME",
+        help="installed skill(s) to pin (omit to list pinned skills)")
+    p_pin.add_argument(
+        "--list", action="store_true",
+        help="list pinned skills instead of pinning")
+    p_pin.add_argument(
+        "--target", metavar="DIR",
+        help="skills directory to pin in (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_pin.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_pin.set_defaults(func=_cmd_pin)
+
+    p_unpin = sub.add_parser(
+        "unpin",
+        help="remove pins so `update` refreshes those skills again")
+    p_unpin.add_argument(
+        "names", nargs="+", metavar="NAME",
+        help="pinned skill(s) to unpin")
+    p_unpin.add_argument(
+        "--target", metavar="DIR",
+        help="skills directory to unpin in (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_unpin.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_unpin.set_defaults(func=_cmd_unpin)
 
     p_stats = sub.add_parser(
         "stats",

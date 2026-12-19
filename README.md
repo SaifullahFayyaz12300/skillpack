@@ -1,6 +1,7 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, find, search, install, update, check for outdated
+Scaffold, validate, lint, list, show, find, search, install, update, pin
+known-good versions against updates, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
 stats, rename, remove, doctor, audit, graph how skills
@@ -269,7 +270,7 @@ skillpack update --json           # per-skill JSON report
 # updated: my-skill v1.2.0 -> v1.3.0 (from github:alice/pack/skills/my-skill)
 # up-to-date: other-skill v1.0.0 (from /home/you/skills/other-skill) — source version matches the installed version; --force reinstalls anyway
 # skipped: orphan v0.1.0 — no recorded source — reinstall it once to record its source
-# summary: 1 updated, 1 up-to-date, 0 would update, 0 would check, 1 skipped (no source), 0 failed
+# summary: 1 updated, 1 up-to-date, 0 would update, 0 would check, 0 pinned, 1 skipped (no source), 0 failed
 ```
 
 `update` re-installs from the lockfile source, overwriting the installed
@@ -304,7 +305,7 @@ reason a real update always fetches a GitHub source instead of trusting
 a matching registry entry, which can lag the repository). `--json` emits
 `{target, dry_run, force, count, summary, results}`, each result carrying
 `name`, `status` (`updated`, `up-to-date`, `would-update`, `would-check`,
-`skipped-no-source`, `failed`), `ok`, `source`, `previous_version`,
+`pinned`, `skipped-no-source`, `failed`), `ok`, `pinned`, `source`, `previous_version`,
 `version`, `available_version`, `checked_via`, `destination`, `detail`,
 and `error`.
 
@@ -334,9 +335,43 @@ with no registry entry reports `UNKNOWN` rather than guessing. Other
 statuses: `AHEAD` (installed is newer than anything known),
 `MISSING` (lockfile entry whose folder is gone), and `UNRECORDED`
 (folder with no lockfile entry and no registry comparison possible;
-reinstall once to record it). Exit code is `1` when any skill is
-outdated and `0` otherwise — `UNKNOWN`/`MISSING` are reported but do
-not fail the check — so it drops into CI or a startup check as-is.
+reinstall once to record it). A pinned skill (see below) keeps its
+status, is marked `[pinned]` (`"pinned": true` in JSON), and does
+not fail the check on its own: exit code is `1` when any *unpinned*
+skill is outdated and `0` otherwise — `UNKNOWN`/`MISSING` are
+reported but do not fail the check either — so it drops into CI or
+a startup check as-is.
+
+### Pin a known-good version
+
+```bash
+skillpack pin credit-saver              # hold it at the installed version
+skillpack pin alpha beta --target ./skills
+skillpack pin                           # list pinned skills (or pin --list)
+skillpack pin --list --json
+skillpack unpin credit-saver            # let update move it again
+# pinned: credit-saver v1.2.0 — update will skip it (--force overrides; `skillpack unpin credit-saver` removes the pin)
+# summary: 1 pinned, 0 unchanged, 0 failed
+```
+
+When a skill version is known-good — the prompts behave, the output
+is right — `pin` records that hold in the lockfile, and `update`
+skips the skill (status `pinned`, in dry runs too) whatever its
+source now holds, so a bulk update can never move it by accident.
+`skillpack update credit-saver --force` is the deliberate override:
+it updates and *keeps* the pin, so the next plain update skips it
+again; `unpin` removes the hold for good. `outdated` still reports a
+pinned skill with a newer version waiting, marked `[pinned]`, but
+does not fail (exit `1`) for it alone — a pin is a decision, not an
+action item. Only recorded installs can be pinned, since the pin
+lives in the lockfile entry: a folder installed by hand must be
+reinstalled once to record its source first. Pinning and unpinning
+are idempotent (already-pinned / not-pinned is a reported no-op),
+several names pin in one batch with every name attempted, and the
+exit code is `1` if any name could not be pinned. The pin survives
+reinstalls, forced updates, renames, and export/import bundles;
+`show` reports it. `--json` emits the per-skill report (or, for
+`--list`, `{target, count, pinned}`).
 
 ### Verify installed files have not drifted
 
@@ -661,7 +696,7 @@ skillpack config --set-skills-dir ~/my-skills
 skillpack config --json
 ```
 
-`install`, `update`, `outdated`, `verify`, `freeze`, `restore`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
+`install`, `update`, `pin`, `unpin`, `outdated`, `verify`, `freeze`, `restore`, `stats`, `show`, `rename`, `remove`, `doctor`, `audit`,
 `graph`, `list`, `export`, and
 `import` use the configured directory
 when you don't pass one. It is stored in
@@ -752,7 +787,8 @@ from skillpack import (audit, build_index, check_outdated, diff_skills, doctor, 
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
                        install_from_github,
-                       read_lock, record_install, rename_skill, search, show_skill,
+                       pin_skill, pinned_names, read_lock, record_install,
+                       rename_skill, search, show_skill, unpin_skill,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -779,6 +815,9 @@ integrity = verify_library("~/.config/skills")  # files still as installed?
 print(integrity.any_modified, integrity.summary)
 web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
+pin_skill("credit-saver", "~/.config/skills")  # hold a known-good version
+print(pinned_names("~/.config/skills"))        # update skips these
+unpin_skill("credit-saver", "~/.config/skills")
 packs = find_skills("captions", sort="updated", min_stars=10)  # GitHub finder
 print([pack.to_dict() for pack in packs])
 ```

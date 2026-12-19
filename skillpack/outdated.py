@@ -28,6 +28,12 @@ status wins and the detail notes the missing record); ``unknown``
 whenever a version is missing, unparseable, or its source is gone or
 unreadable. Nothing here raises for a single bad skill — one broken
 entry must not hide the rest of the report.
+
+A pinned skill (``skillpack pin``) keeps its freshness status and
+gains ``pinned: true``; it is reported, never hidden. But a pinned
+skill being outdated is a deliberate hold, not an action item, so it
+does not count toward :attr:`OutdatedReport.any_outdated` and does
+not make the CLI exit 1 — only unpinned outdated skills do.
 """
 
 from __future__ import annotations
@@ -94,6 +100,7 @@ class OutdatedEntry:
     source: str | None = None
     checked_via: str | None = None
     detail: str = ""
+    pinned: bool = False
 
     def to_dict(self) -> dict:
         return {
@@ -104,6 +111,7 @@ class OutdatedEntry:
             "source": self.source,
             "checked_via": self.checked_via,
             "detail": self.detail,
+            "pinned": self.pinned,
         }
 
 
@@ -116,7 +124,20 @@ class OutdatedReport:
 
     @property
     def any_outdated(self) -> bool:
-        return any(entry.status == "outdated" for entry in self.entries)
+        """True when an *unpinned* skill is outdated (actionable).
+
+        A pinned outdated skill is a deliberate hold, so it is
+        reported in the entries but does not trip this — and so does
+        not make ``skillpack outdated`` exit 1.
+        """
+        return any(entry.status == "outdated" and not entry.pinned
+                   for entry in self.entries)
+
+    @property
+    def any_pinned_outdated(self) -> bool:
+        """True when a pinned skill has a newer version waiting."""
+        return any(entry.status == "outdated" and entry.pinned
+                   for entry in self.entries)
 
     @property
     def summary(self) -> dict:
@@ -129,6 +150,7 @@ class OutdatedReport:
         return {
             "directory": str(self.directory),
             "any_outdated": self.any_outdated,
+            "any_pinned_outdated": self.any_pinned_outdated,
             "entries": [entry.to_dict() for entry in self.entries],
             "summary": self.summary,
         }
@@ -190,6 +212,7 @@ def check_outdated(directory: str | Path,
             installed_version=(folder.result.version if folder
                                else recorded.version if recorded else None),
             source=recorded.source if recorded else None,
+            pinned=recorded.pinned if recorded else False,
         )
 
         # Available-version candidates: (version, via). Problems are
@@ -265,6 +288,11 @@ def check_outdated(directory: str | Path,
                 notes.append(
                     "not in the lockfile — reinstall it once to record "
                     "its source so `skillpack update` can refresh it")
+        if entry.pinned:
+            notes.append(
+                "pinned — update skips it; "
+                f"`skillpack unpin {name}` to let it move"
+                if entry.status == "outdated" else "pinned")
         entry.detail = "; ".join(notes + problems)
         entries.append(entry)
 
