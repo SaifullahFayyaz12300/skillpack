@@ -2,9 +2,10 @@
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, pins known-good versions against updates, checks
+skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, pins known-good versions against updates, bumps
+skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
-imports, configures, renames, removes, measures, audits, verifies
+imports, configures, renames, removes, prunes junk from, measures, audits, verifies
 installed files against their install hashes, freezes and
 restores a library recipe, graphs references
 between, and searches these folders (installed skills plus a
@@ -12,9 +13,10 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.26.0"
+__version__ = "0.28.0"
 
 from .audit import AuditReport, SkillAudit, audit
+from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
@@ -32,6 +34,7 @@ from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_gra
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .pin import PinReport, PinResult, list_pins, pin_skill, pin_skills, pinned_names, unpin_skill, unpin_skills
 from .preview import PreviewResult, preview_install
+from .prune import PruneItem, PruneReport, prune_library
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
@@ -45,6 +48,9 @@ __all__ = [
     "ArchiveInfo",
     "AuditReport",
     "BrokenReference",
+    "BUMP_PARTS",
+    "BumpReport",
+    "BumpResult",
     "BundleSkill",
     "Config",
     "DiffResult",
@@ -71,6 +77,8 @@ __all__ = [
     "PinReport",
     "PinResult",
     "PreviewResult",
+    "PruneItem",
+    "PruneReport",
     "SUPPORTED_SHELLS",
     "RegistryEntry",
     "RenameResult",
@@ -91,6 +99,9 @@ __all__ = [
     "VerifyReport",
     "__version__",
     "archive_sha256",
+    "bump_skill",
+    "bump_skills",
+    "bump_version",
     "audit",
     "build_index",
     "check_outdated",
@@ -125,6 +136,7 @@ __all__ = [
     "registry_path",
     "pack_skill",
     "preview_install",
+    "prune_library",
     "parse_frontmatter",
     "pin_skill",
     "pin_skills",

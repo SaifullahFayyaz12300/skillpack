@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .audit import audit
+from .bump import BUMP_PARTS, bump_skills
 from .bundle import export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
@@ -24,6 +25,7 @@ from .outdated import check_outdated
 from .pack import archive_sha256, inspect_archive, pack_skill
 from .pin import list_pins, pin_skills, unpin_skills
 from .preview import PreviewResult, preview_install
+from .prune import prune_library
 from .registry import build_index, registry_path, search, write_index
 from .rename import rename_skill
 from .show import show_skill
@@ -484,6 +486,59 @@ def _run_pin_batch(report, as_json: bool) -> int:
     return 1 if report.failed else 0
 
 
+def _cmd_bump(args: argparse.Namespace) -> int:
+    """Bump installed skills' versions, frontmatter and lockfile.
+
+    `bump NAME... [major|minor|patch]` steps every named skill by
+    the same part (default patch; the part goes last, after the
+    names). `--set X.Y.Z` sets one skill's exact version instead,
+    inserting the version line when it has none. Only the version
+    line in SKILL.md changes, and a recorded install's lockfile
+    version and SKILL.md hash are refreshed so `verify` stays
+    clean. --dry-run reports the would-be versions and writes
+    nothing. Every named skill is attempted; exit code is 1 when
+    any name failed, 2 for a contradictory invocation.
+    """
+    names = list(args.names)
+    part = None
+    if len(names) >= 2 and names[-1] in BUMP_PARTS:
+        part = names.pop()
+    if part and args.set_version:
+        print("error: bump takes either a version part "
+              "(major/minor/patch) or --set X.Y.Z, not both",
+              file=sys.stderr)
+        return 2
+    if args.set_version and len(names) > 1:
+        print("error: --set names one exact version, so it takes "
+              f"one skill at a time — got {len(names)}: "
+              + ", ".join(names), file=sys.stderr)
+        return 2
+    target = args.target or str(default_skills_dir())
+    report = bump_skills(names, target, part=part,
+                         set_version=args.set_version,
+                         dry_run=args.dry_run)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if report.failed else 0
+    for result in report.results:
+        if result.status == "failed":
+            print(f"FAIL  {result.name}: {result.error}",
+                  file=sys.stderr)
+            continue
+        old = f"v{result.old_version}" if result.old_version \
+            else "(no version)"
+        verb = "would bump" if args.dry_run else result.status
+        detail = f" — {result.detail}" if result.detail else ""
+        print(f"{verb}: {result.name} {old} -> "
+              f"v{result.new_version}{detail}")
+    summary = report.summary
+    print(f"summary: {summary['bumped']} bumped, "
+          f"{summary['failed']} failed")
+    if args.dry_run:
+        print("dry run: nothing written")
+    return 1 if report.failed else 0
+
+
 def _cmd_verify(args: argparse.Namespace) -> int:
     """Verify installed files against their recorded install hashes.
 
@@ -568,6 +623,31 @@ def _cmd_remove(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(rows, indent=2))
     return 1 if failures else 0
+
+def _cmd_prune(args: argparse.Namespace) -> int:
+    """Remove unambiguous junk from the skills directory.
+
+    Orphan lockfile entries (folder gone — `update` would resurrect
+    the skill), empty folders, broken symlinks, and caches
+    (`__pycache__`, `.pytest_cache`, `.DS_Store`, including inside
+    skill folders). Anything with real content is never touched.
+    --dry-run reports the same list and deletes nothing.
+    """
+    target = args.target or str(default_skills_dir())
+    report = prune_library(target, dry_run=args.dry_run)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+    if not report.items:
+        print(f"nothing to prune in {target} — library is clean")
+        return 0
+    verb = "would prune" if args.dry_run else "pruned"
+    for item in report.items:
+        print(f"{verb}: {item.name} ({item.kind}) — {item.detail}")
+    print(f"summary: {report.count} item(s) "
+          + ("would be pruned" if args.dry_run else "pruned"))
+    return 0
+
 
 def _cmd_rename(args: argparse.Namespace) -> int:
     """Rename an installed skill: folder, frontmatter, lockfile entry.
@@ -944,7 +1024,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, pin, unpin, outdated, show, rename, remove, doctor, audit, graph, "
+    print("install, update, pin, unpin, bump, outdated, show, rename, remove, doctor, audit, graph, "
           "list, export, and import use this directory when none is given")
     return 0
 
@@ -1088,7 +1168,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1294,6 +1374,32 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="machine-readable JSON report")
     p_unpin.set_defaults(func=_cmd_unpin)
 
+    p_bump = sub.add_parser(
+        "bump",
+        help="bump installed skills' versions (frontmatter and "
+             "lockfile together): bump NAME... [major|minor|patch], "
+             "default patch, or --set X.Y.Z for one skill")
+    p_bump.add_argument(
+        "names", nargs="+", metavar="NAME",
+        help="installed skill(s) to bump; a trailing major, minor, "
+             "or patch after the names picks the part to step "
+             "(default: patch)")
+    p_bump.add_argument(
+        "--set", dest="set_version", metavar="X.Y.Z",
+        help="set this exact version instead of stepping (one "
+             "skill only; inserts the version line when the skill "
+             "declares none)")
+    p_bump.add_argument(
+        "--target", metavar="DIR",
+        help="skills directory to bump in (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_bump.add_argument(
+        "--dry-run", action="store_true",
+        help="show the would-be versions without writing anything")
+    p_bump.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_bump.set_defaults(func=_cmd_bump)
+
     p_stats = sub.add_parser(
         "stats",
         help="measure a skills directory: counts, sizes, instruction "
@@ -1348,6 +1454,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="machine-readable JSON report")
     p_remove.set_defaults(func=_cmd_remove)
 
+
+    p_prune = sub.add_parser(
+        "prune",
+        help="remove junk from the skills directory: orphan lockfile "
+             "entries, empty folders, broken symlinks, caches")
+    p_prune.add_argument(
+        "--target", metavar="DIR",
+        help="skills directory to prune (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_prune.add_argument(
+        "--dry-run", action="store_true",
+        help="show what would be pruned without deleting anything")
+    p_prune.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_prune.set_defaults(func=_cmd_prune)
     p_rename = sub.add_parser(
         "rename",
         help="rename an installed skill (folder, SKILL.md name, and "

@@ -1,10 +1,10 @@
 # skillpack
 
 Scaffold, validate, lint, list, show, find, search, install, update, pin
-known-good versions against updates, check for outdated
+known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
-stats, rename, remove, doctor, audit, graph how skills
+stats, rename, remove, prune junk from the library, doctor, audit, graph how skills
 reference each other, pack, inspect, diff, export,
 import, configure, and generate shell completions for reusable **skills**
 for AI assistants.
@@ -372,6 +372,73 @@ exit code is `1` if any name could not be pinned. The pin survives
 reinstalls, forced updates, renames, and export/import bundles;
 `show` reports it. `--json` emits the per-skill report (or, for
 `--list`, `{target, count, pinned}`).
+
+### Bump a skill's version
+
+```bash
+skillpack bump credit-saver              # patch: 1.2.3 -> 1.2.4
+skillpack bump alpha beta minor --target ./skills   # same step, several skills
+skillpack bump credit-saver major        # 1.2.3 -> 2.0.0
+skillpack bump new-skill --set 0.1.0     # exact version; inserts the line if missing
+skillpack bump credit-saver --dry-run    # report only, write nothing
+skillpack bump credit-saver --json
+# bumped: credit-saver v1.2.3 -> v1.2.4 — lockfile updated
+# summary: 1 bumped, 0 failed
+```
+
+Editing `version:` by hand is two edits that must agree — the
+frontmatter in `SKILL.md` and the lockfile entry recording the
+installed version (plus the recorded hash of `SKILL.md`, or `verify`
+would report the bump itself as drift). `bump` does both and touches
+nothing else: only the version line changes, with its spacing,
+quoting, trailing comment, and line endings kept, and the body and
+every other field preserved byte-for-byte. The part to step
+(`major`/`minor`/`patch`, default patch) goes after the names, and
+several skills step together in one batch with every name attempted;
+the exit code is `1` if any name failed. `--set X.Y.Z` sets one
+skill's exact version instead — the way to version a skill that
+declares none (the line is inserted after `description:`) or replace
+a version arithmetic cannot read; it may move a version down, but
+never to the version already declared. Versions stepped by
+arithmetic must be strict `MAJOR.MINOR.PATCH` numbers: a
+pre-release suffix (`1.2.3-beta`) has no unambiguous "next", so bump
+refuses it and points at `--set`. A recorded install keeps its
+source, install time, and pin — only the version and the `SKILL.md`
+hash refresh, so drift in other files still shows in `verify`
+instead of being blessed; an unrecorded skill bumps fine and stays
+unrecorded. A skill invalid for other reasons (short description,
+name/folder mismatch) still bumps: only what bump itself depends on
+(a real folder, a parseable `SKILL.md`, a readable version) can
+refuse it. `--dry-run` prints the would-be versions and writes
+neither file; `--json` emits `{target, dry_run, count, summary,
+results}`.
+
+### Prune the junk out of the library
+
+```bash
+skillpack prune                   # configured skills directory
+skillpack prune --target ./skills --dry-run   # report only, delete nothing
+skillpack prune --json
+# pruned: old-skill (orphan-lock) — lockfile entry with no folder (was from github:alice/pack) — update would resurrect it
+# pruned: hollow (empty-dir) — folder holding no files — loads as nothing
+# pruned: alpha/__pycache__ (cache) — cache inside a skill folder
+# summary: 3 item(s) pruned
+```
+
+`doctor` reports what is wrong with a library; `prune` removes the
+parts that are unambiguously junk and can never be a skill: orphan
+lockfile entries whose folder is gone (left in place, `update` would
+resurrect a skill you deleted by hand), empty folders holding no
+files at all, broken symlinks, and caches (`__pycache__`,
+`.pytest_cache`, `.DS_Store` — at the top level or inside skill
+folders; they are already excluded from packs, hashes, and bundles,
+prune deletes the bytes instead of just ignoring them). Anything
+with real content is never touched — a folder holding files, valid
+skill or not, a stray file, a working symlink, and hidden folders
+all stay exactly as found; their fate is your call via `remove` or
+by hand. `--dry-run` prints the same list and deletes nothing, and
+a missing directory is an error, never a silent success on a typo'd
+path. `--json` emits `{target, dry_run, count, items}`.
 
 ### Verify installed files have not drifted
 
@@ -782,7 +849,7 @@ skillpack completion fish > ~/.config/fish/completions/skillpack.fish
 Everything the CLI does is importable:
 
 ```python
-from skillpack import (audit, build_index, check_outdated, diff_skills, doctor, export_bundle, find_skills,
+from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skills, doctor, export_bundle, find_skills,
                        lint_skill,
                        generate_completion, import_bundle, init_skill,
                        inspect_archive,
@@ -815,6 +882,8 @@ integrity = verify_library("~/.config/skills")  # files still as installed?
 print(integrity.any_modified, integrity.summary)
 web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
+bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
+print(bump.old_version, "->", bump.new_version)  # frontmatter + lockfile
 pin_skill("credit-saver", "~/.config/skills")  # hold a known-good version
 print(pinned_names("~/.config/skills"))        # update skips these
 unpin_skill("credit-saver", "~/.config/skills")

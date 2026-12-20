@@ -4,6 +4,55 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-20
+
+### Added
+
+- Bump a skill's version properly: `skillpack bump NAME...
+  [major|minor|patch] [--target DIR] [--dry-run] [--json]` steps
+  every named skill's declared version by the same part (default
+  patch; the part goes after the names), and `skillpack bump NAME
+  --set X.Y.Z` sets one skill's exact version instead. Only the
+  `version:` line in SKILL.md changes — spacing, quoting, trailing
+  comment, and line endings kept, body and other fields preserved
+  byte-for-byte (CRLF files stay CRLF) — and a recorded install's
+  lockfile version and SKILL.md hash refresh with it, so `verify`
+  stays clean after a bump while drift in other files still shows
+  instead of being blessed; source, install time, and pin are
+  preserved, and an unrecorded skill bumps and stays unrecorded.
+  `--set` inserts the version line (after `description:`) when a
+  skill declares none, may move a version down, but refuses the
+  version already declared; arithmetic requires strict
+  MAJOR.MINOR.PATCH, so a pre-release version (`1.2.3-beta`) is
+  refused with a pointer to `--set`, as are a missing version, a
+  symlinked folder or SKILL.md, and path-like names. A skill
+  invalid for other reasons still bumps — only what bump depends
+  on can refuse it — and a corrupt lockfile refuses before
+  anything is written. Batches attempt every name; exit code 1
+  when any name failed, 2 for `--set` with several names or with
+  a part. `--dry-run` reports the would-be versions and writes
+  neither file. Library API: `bump_skill`, `bump_skills`,
+  `bump_version`, `BumpResult`, `BumpReport`, `BUMP_PARTS`.
+  20 new tests.
+
+## [0.27.0] - 2026-12-19
+
+### Added
+
+- Prune the junk out of the library: `skillpack prune [--target DIR]
+  [--dry-run] [--json]` removes what `doctor` can only report —
+  orphan lockfile entries whose folder is gone (so `update` can no
+  longer resurrect a skill deleted by hand, and `outdated`/`verify`
+  stop reporting it forever), empty folders holding no files at any
+  depth, broken symlinks, and caches (`__pycache__`, `.pytest_cache`,
+  `.DS_Store`) at the top level and inside skill folders. Anything
+  with real content is never touched: folders holding files (valid
+  skill or not), stray files, working symlinks, and hidden folders
+  stay exactly as found. `--dry-run` reports the identical list and
+  deletes nothing; a missing directory is an error rather than a
+  silent success. Library API: `prune_library`, `PruneReport`,
+  `PruneItem`. 10 new tests.
+
 ## [0.26.0] - 2026-12-19
 
 ### Added
