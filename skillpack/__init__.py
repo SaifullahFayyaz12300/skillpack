@@ -1,8 +1,9 @@
 """skillpack — package reusable skills for AI assistants.
 
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
-frontmatter (``name`` and ``description``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, finds, previews, installs, updates, pins known-good versions against updates, bumps
+frontmatter (``name`` and ``description``, optional ``version``/
+``author``/``tags``) plus optional supporting files.
+skillpack scaffolds, validates, lints, lists, shows, counts declared tags, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -13,7 +14,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.28.0"
+__version__ = "0.29.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
@@ -25,7 +26,7 @@ from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
-from .frontmatter import FrontmatterError, parse_frontmatter
+from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
@@ -39,6 +40,7 @@ from .registry import RegistryEntry, build_index, load_index, registry_path, sea
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
+from .tags import TagCount, TagReport, library_tags
 from .update import UpdateReport, UpdateResult, update_skills
 from .validate import ValidationResult, validate_skill
 from .verify import VerifyEntry, VerifyReport, verify_library
@@ -91,6 +93,8 @@ __all__ = [
     "SkillInfo",
     "SkillNode",
     "SkillStats",
+    "TagCount",
+    "TagReport",
     "UpdateReport",
     "UpdateResult",
     "SkillpackError",
@@ -122,6 +126,7 @@ __all__ = [
     "import_bundle",
     "install_from_github",
     "library_stats",
+    "library_tags",
     "lint_skill",
     "lint_skills",
     "list_pins",
@@ -138,6 +143,7 @@ __all__ = [
     "preview_install",
     "prune_library",
     "parse_frontmatter",
+    "text_field",
     "pin_skill",
     "pin_skills",
     "pinned_names",

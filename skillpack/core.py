@@ -123,6 +123,11 @@ class SkillInfo:
     def description(self) -> str:
         return self.result.description or ""
 
+    @property
+    def tags(self) -> list[str]:
+        """Tags declared in frontmatter (de-duplicated by validation)."""
+        return list(self.result.tags)
+
 
 def list_skills(directory: str | Path) -> list[SkillInfo]:
     """List skills directly inside *directory*, sorted by folder name.

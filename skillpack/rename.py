@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .core import DEFAULT_SKILLS_DIR, SkillpackError
-from .frontmatter import FrontmatterError, parse_frontmatter
+from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .lockfile import LockEntry, read_lock, rename_install
 from .validate import NAME_RE, SKILL_FILENAME
 
@@ -78,7 +78,7 @@ def _rewrite_name(text: str, new_name: str) -> str:
         raise SkillpackError(
             f"cannot rename: {SKILL_FILENAME} frontmatter does not "
             f"parse ({exc}) — fix it first, then rename") from exc
-    if not fields.get("name", "").strip():
+    if not text_field(fields, "name").strip():
         raise SkillpackError(
             f"cannot rename: {SKILL_FILENAME} frontmatter has no "
             "'name' field to rewrite — add one matching the folder "

@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -37,6 +37,7 @@ video-captions/
 ---
 name: video-captions
 description: Write timed captions for short vertical videos, synced to the voiceover.
+tags: [video, captions, short-form]
 ---
 
 # Video captions
@@ -56,9 +57,18 @@ Frontmatter fields:
 | `description` | yes      | What the skill does and when an assistant should use it. This is what tools match against, so make it specific. |
 | `version`     | no       | Skill version, `MAJOR.MINOR.PATCH` (e.g. `1.2.0`). Shown by `doctor`. |
 | `author`      | no       | Who wrote the skill. |
+| `tags`        | no       | List of finding-aid tags, e.g. `tags: [video, budget]` (or a `-` block list). Carried into registry indexes by `registry build`, matched by `search`, shown by `show`/`list`. |
 
 Unknown fields are warned about by `validate` (a typo like `descripton:`
 should be visible, not silently ignored), but they do not fail validation.
+
+`tags` is a list, written flow-style (`tags: [video, budget]`) or
+block-style (`tags:` followed by indented `- video` lines). A single
+scalar (`tags: video`) or an empty entry is a validation error, since
+search would silently lose it; an empty list, duplicates (compared
+case-insensitively), non-portable tags (anything but lowercase
+letters, digits, and single hyphens — `video-editing`, `4k`), and more
+than 10 tags warn without failing.
 
 Any other files in the folder travel with the skill. Relative links and
 images in `SKILL.md` must point at files that exist in the folder —
@@ -132,7 +142,8 @@ references are not broken. Exit code is non-zero when validation fails, so it
 drops into CI as-is. Quality problems warn without failing: a non-portable
 name (anything but lowercase letters, digits, and single hyphens), a
 description still containing `TODO`, one over 280 characters, or one in
-ALL CAPS.
+ALL CAPS. A `tags` value of the wrong shape (a scalar, an empty entry)
+fails; empty/duplicate/non-portable/over-10 tag lists warn.
 
 ### Lint skill content
 
@@ -164,7 +175,8 @@ under `--strict`.
 skillpack list skills/
 # my-skill — What the skill does and when to use it.
 # broken-one — INVALID: name 'other' does not match folder name 'broken-one'
-skillpack list skills/ --json   # machine-readable, incl. recorded source
+# credit-saver — Spend fewer credits. (tags: video, budget)
+skillpack list skills/ --json   # machine-readable, incl. recorded source and tags
 skillpack list                  # configured skills directory (see config)
 ```
 
@@ -515,6 +527,30 @@ Invalid folders are measured with their errors shown, and lockfile
 entries whose folder was deleted by hand are named as orphans with
 the `remove` command that cleans them up.
 
+### Count your tags
+
+```bash
+skillpack tags                   # configured skills directory
+skillpack tags ./skills          # a specific directory
+skillpack tags --json            # machine-readable report
+# video  3 skill(s): alpha, beta, gamma
+# budget  1 skill(s): alpha
+# untagged  1 skill(s): plain
+# tags: 3 distinct tag(s) across 4 skill(s) (3 tagged, 1 untagged) in ./skills
+```
+
+`list` shows each skill's tags one skill at a time and `search`
+matches a tag you already know; `tags` is the library-wide census —
+every distinct declared tag with how many installed skills carry it
+(and which ones), most-used first with alphabetical ties, plus the
+skills declaring no tags at all, so coverage gaps and near-duplicate
+spellings are visible at a glance. Counting is case-insensitive, as
+validation de-duplicates: `Video` on one skill and `video` on
+another are one tag with two skills, shown in the first spelling
+met. Invalid folders are counted too — a broken skill's declared
+tags are still its tags — with the invalid total in the summary.
+Read-only; `--json` emits `{directory, summary, tags, untagged}`.
+
 ### Show one installed skill
 
 ```bash
@@ -524,6 +560,7 @@ skillpack show my-skill --body          # + the SKILL.md instruction body
 skillpack show my-skill --json          # machine-readable report
 # my-skill v1.2.0 by Ada
 #   What the skill does and when to use it.
+#   tags: video, budget
 #   path: ~/.config/skills/my-skill
 #   source: github:alice/pack/skills/my-skill (installed v1.0.0 at 2026-12-17T...)
 #   validation: valid
@@ -532,7 +569,8 @@ skillpack show my-skill --json          # machine-readable report
 
 `list` names the skills, `stats` measures the library, and `inspect`
 shows an archive; `show` is the close look at one installed skill —
-description, version and author, the recorded lockfile source with the
+description, version, author, and declared tags, the recorded lockfile
+source with the
 version and time it was installed at (or `unrecorded` for a skill with
 no lockfile entry), validation status, total size and file count
 (caches excluded, as in `stats`), and SKILL.md lines and words.
@@ -808,7 +846,10 @@ skillpack registry build skills/ --source-prefix github:owner/repo/skills
 
 Sources are recorded as `github:owner/repo/skills/<folder>`, so anyone
 with the index can install straight from a search result. Invalid
-skills refuse the build instead of being silently dropped.
+skills refuse the build instead of being silently dropped. Each entry
+carries the `tags` declared in that skill's `SKILL.md` frontmatter, so
+searching by tag works for a locally built index — and for installed
+skills, whose declared tags `search` matches the same way.
 
 ### Shell completion
 
@@ -875,7 +916,7 @@ changes = diff_skills("skills/my-skill", "my-skill.skillpack.zip")
 print(changes.identical, changes.frontmatter_changes)
 install_from_github("github:alice/pack/skills/demo")
 detail = show_skill("demo", "~/.config/skills")  # one installed skill, in detail
-print(detail.ok, detail.source, detail.file_count, detail.bytes)
+print(detail.ok, detail.source, detail.tags, detail.file_count, detail.bytes)
 gate = audit("~/.config/skills")  # validate + doctor + lint, one grade
 print(gate.grade, gate.healthy(strict=True))
 integrity = verify_library("~/.config/skills")  # files still as installed?

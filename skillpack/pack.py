@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .core import DEFAULT_SKILLS_DIR, SkillpackError, install_skill
-from .frontmatter import FrontmatterError, parse_frontmatter
+from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .validate import validate_skill
 
 ARCHIVE_SUFFIX = ".skillpack.zip"
@@ -138,9 +138,9 @@ def inspect_archive(archive: str | Path) -> ArchiveInfo:
     return ArchiveInfo(
         path=archive_path,
         name=skill_name,
-        description=fields.get("description", ""),
-        version=fields.get("version") or None,
-        author=fields.get("author") or None,
+        description=text_field(fields, "description"),
+        version=text_field(fields, "version") or None,
+        author=text_field(fields, "author") or None,
         files=files,
         total_size=sum(size for _n, size in files),
         sha256=archive_sha256(archive_path),

@@ -37,7 +37,7 @@ from typing import Callable
 
 from . import __version__
 from .core import DEFAULT_SKILLS_DIR, SkillpackError, install_skill
-from .frontmatter import FrontmatterError, parse_frontmatter
+from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .validate import SKILL_FILENAME
 
 API_BASE = "https://api.github.com"
@@ -302,7 +302,7 @@ def _skill_name(skill_dir: Path) -> str:
         )
     except FrontmatterError as exc:
         raise SkillpackError(f"invalid {SKILL_FILENAME} frontmatter: {exc}") from exc
-    name = fields.get("name", "").strip()
+    name = text_field(fields, "name").strip()
     if not name or "/" in name or name in (".", ".."):
         raise SkillpackError(f"{SKILL_FILENAME} does not declare a usable skill name")
     return name

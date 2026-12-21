@@ -3,7 +3,7 @@
 ``list`` names every skill in a directory, ``stats`` measures the
 whole library, and ``inspect`` shows what an archive contains;
 ``show`` is the close look at a single installed skill — its
-description, version, and author, where it was installed from (the
+description, version, author, and tags, where it was installed from (the
 lockfile record), whether it currently validates, how big it is,
 which supporting files it carries, and optionally the instruction
 body itself. Read-only: nothing is written and nothing is fetched.
@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .core import DEFAULT_SKILLS_DIR, SkillpackError
-from .frontmatter import FrontmatterError, parse_frontmatter
+from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .lockfile import LockEntry, read_lock
 from .stats import _IGNORED_DIRS, _IGNORED_FILES
 from .validate import SKILL_FILENAME, validate_skill
@@ -75,11 +75,12 @@ class SkillDetail:
     description: str | None
     version: str | None
     author: str | None
+    tags: list[str]
     # The frontmatter `name:` as declared, which validation requires
     # to match the folder name; kept separate so a mismatch is visible
     # instead of silently relabelling the skill.
     frontmatter_name: str | None
-    fields: dict[str, str]
+    fields: dict[str, str | list[str]]
     ok: bool
     errors: list[str]
     warnings: list[str]
@@ -138,6 +139,7 @@ class SkillDetail:
             "description": self.description,
             "version": self.version,
             "author": self.author,
+            "tags": list(self.tags),
             "frontmatter_name": self.frontmatter_name,
             "fields": dict(self.fields),
             "recorded": self.recorded,
@@ -207,13 +209,14 @@ def show_skill(
     # length check; show the declared one even when it is too short,
     # since the error next to it explains the problem.
     description = result.description or \
-        result.fields.get("description", "").strip() or None
+        text_field(result.fields, "description").strip() or None
     return SkillDetail(
         name=name,
         path=folder,
         description=description,
         version=result.version,
         author=result.author,
+        tags=list(result.tags),
         frontmatter_name=result.name,
         fields=dict(result.fields),
         ok=result.ok,

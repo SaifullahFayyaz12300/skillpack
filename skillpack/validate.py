@@ -3,6 +3,11 @@
 A valid skill is a folder containing a ``SKILL.md`` file whose frontmatter
 has a ``name`` matching the folder name and a non-trivial ``description``,
 and whose relative markdown links/images point at files that exist.
+Optional metadata (``version``, ``author``, ``tags``) is checked too:
+quality problems warn, but a value of the wrong shape — a scalar where
+the ``tags`` list belongs, a list where a scalar belongs, an empty tag —
+is an error, because downstream tools (registry, search) would otherwise
+silently drop it.
 """
 
 from __future__ import annotations
@@ -11,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .frontmatter import FrontmatterError, parse_frontmatter
+from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 
 SKILL_FILENAME = "SKILL.md"
 MIN_DESCRIPTION_LENGTH = 20
@@ -21,10 +26,18 @@ MAX_DESCRIPTION_LENGTH = 280
 NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 
 #: Frontmatter fields skillpack understands. ``name``/``description`` are
-#: required; ``version``/``author`` are optional metadata. Anything else is
-#: warned about (not rejected) so a typo like ``descripton:`` is visible
-#: instead of silently doing nothing.
-KNOWN_FIELDS = frozenset({"name", "description", "version", "author"})
+#: required; ``version``/``author``/``tags`` are optional metadata.
+#: Anything else is warned about (not rejected) so a typo like
+#: ``descripton:`` is visible instead of silently doing nothing.
+KNOWN_FIELDS = frozenset({"name", "description", "version", "author", "tags"})
+
+#: Portable tags: lowercase letters/digits, single hyphens (``video``,
+#: ``video-editing``, ``4k``). Search matches tags case-insensitively,
+#: but the portable form keeps indexes and URLs predictable.
+TAG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+#: More tags than this stops being a finding aid and starts being noise.
+MAX_TAGS = 10
 
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 
@@ -43,11 +56,72 @@ class ValidationResult:
     description: str | None = None
     version: str | None = None
     author: str | None = None
-    fields: dict[str, str] = field(default_factory=dict)
+    # Declared tags, stripped and de-duplicated (first spelling wins);
+    # empty when the skill declares none or the value was unusable.
+    tags: list[str] = field(default_factory=list)
+    fields: dict[str, str | list[str]] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
         return not self.errors
+
+
+def _scalar(fields: dict[str, str | list[str]], key: str,
+            result: ValidationResult) -> str:
+    """Read a scalar field, erroring when a list was written instead."""
+    if isinstance(fields.get(key), list):
+        result.errors.append(
+            f"frontmatter {key!r} must be a single value, not a list")
+        return ""
+    return text_field(fields, key).strip()
+
+
+def _check_tags(fields: dict[str, str | list[str]],
+                result: ValidationResult) -> None:
+    """Validate the optional ``tags`` list into ``result.tags``.
+
+    Wrong shape is an error (a scalar, or an empty entry — search and
+    the registry would silently lose those); quality problems warn,
+    matching the rest of validation: an empty list, duplicates
+    (compared case-insensitively, de-duplicated keeping the first
+    spelling), non-portable tag format, and more than ``MAX_TAGS``.
+    """
+    if "tags" not in fields:
+        return
+    raw = fields["tags"]
+    if isinstance(raw, str):
+        result.errors.append(
+            "frontmatter 'tags' must be a list of tags "
+            "(e.g. 'tags: [video, budget]' or a '-' block list), "
+            f"not a single value {raw.strip()!r}")
+        return
+    seen: set[str] = set()
+    for tag in raw:
+        tag = tag.strip()
+        if not tag:
+            result.errors.append(
+                "frontmatter 'tags' contains an empty entry — "
+                "remove it or give it a name")
+            continue
+        if tag.lower() in seen:
+            result.warnings.append(
+                f"duplicate tag {tag!r} — each tag only needs to "
+                "appear once")
+            continue
+        seen.add(tag.lower())
+        result.tags.append(tag)
+        if not TAG_RE.match(tag):
+            result.warnings.append(
+                f"tag {tag!r} is not portable — use lowercase letters, "
+                "digits, and single hyphens (e.g. 'video-editing')")
+    if not raw:
+        result.warnings.append(
+            "frontmatter 'tags' list is empty — add tags or remove "
+            "the field")
+    if len(result.tags) > MAX_TAGS:
+        result.warnings.append(
+            f"{len(result.tags)} tags declared — over {MAX_TAGS} they "
+            "stop helping search; keep the ones people would type")
 
 
 def _is_external(target: str) -> bool:
@@ -75,8 +149,8 @@ def validate_skill(path: str | Path) -> ValidationResult:
         result.errors.append(f"frontmatter: {exc}")
         return result
 
-    name = fields.get("name", "").strip()
-    if not name:
+    name = _scalar(fields, "name", result)
+    if not name and not isinstance(fields.get("name"), list):
         result.errors.append("frontmatter is missing a 'name' field")
     else:
         result.name = name
@@ -91,8 +165,8 @@ def validate_skill(path: str | Path) -> ValidationResult:
                 "(e.g. 'video-captions')"
             )
 
-    description = fields.get("description", "").strip()
-    if not description:
+    description = _scalar(fields, "description", result)
+    if not description and not isinstance(fields.get("description"), list):
         result.errors.append("frontmatter is missing a 'description' field")
     elif len(description) < MIN_DESCRIPTION_LENGTH:
         result.errors.append(
@@ -121,7 +195,7 @@ def validate_skill(path: str | Path) -> ValidationResult:
                 f"unknown frontmatter field {key!r} — known fields are "
                 + ", ".join(sorted(KNOWN_FIELDS))
             )
-    version = fields.get("version", "").strip()
+    version = _scalar(fields, "version", result)
     if version:
         result.version = version
         if not _VERSION_RE.match(version):
@@ -129,11 +203,12 @@ def validate_skill(path: str | Path) -> ValidationResult:
                 f"version {version!r} is not MAJOR.MINOR.PATCH "
                 "(e.g. 1.2.0) — tools may not be able to compare it"
             )
-    author = fields.get("author", "").strip()
+    author = _scalar(fields, "author", result)
     if author:
         result.author = author
-    elif "author" in fields:
+    elif fields.get("author") == "":
         result.warnings.append("frontmatter 'author' field is empty")
+    _check_tags(fields, result)
 
     if not body.strip():
         result.warnings.append("SKILL.md body is empty — add instructions")

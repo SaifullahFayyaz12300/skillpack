@@ -109,4 +109,4 @@ def test_generation_follows_the_parser():
 
 def test_public_api_and_version():
     assert SUPPORTED_SHELLS == ("bash", "zsh", "fish")
-    assert __version__ == "0.28.0"
+    assert __version__ == "0.29.0"

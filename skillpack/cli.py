@@ -30,6 +30,7 @@ from .registry import build_index, registry_path, search, write_index
 from .rename import rename_skill
 from .show import show_skill
 from .stats import library_stats
+from .tags import library_tags
 from .update import install_from_source, update_skills
 from .validate import validate_skill
 from .verify import verify_library
@@ -63,6 +64,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
             "path": str(path), "name": result.name, "ok": passed,
             "strict": bool(args.strict), "description": result.description,
             "version": result.version, "author": result.author,
+            "tags": list(result.tags),
             "errors": result.errors, "warnings": result.warnings,
         })
         if not args.json:
@@ -94,6 +96,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
                 "description": skill.description,
                 "version": skill.result.version,
                 "author": skill.result.author,
+                "tags": skill.tags,
                 "source": lock[skill.name].source if skill.name in lock else None,
                 "errors": skill.result.errors,
                 "warnings": skill.result.warnings,
@@ -106,7 +109,10 @@ def _cmd_list(args: argparse.Namespace) -> int:
         return 0
     for skill in skills:
         if skill.result.ok:
-            print(f"{skill.name} — {skill.description}")
+            line = f"{skill.name} — {skill.description}"
+            if skill.tags:
+                line += f" (tags: {', '.join(skill.tags)})"
+            print(line)
         else:
             problems = "; ".join(skill.result.errors)
             print(f"{skill.path.name} — INVALID: {problems}")
@@ -721,11 +727,45 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+
+def _cmd_tags(args: argparse.Namespace) -> int:
+    """Count declared tags across the installed skills, read-only.
+
+    Every distinct tag with the skills declaring it, most-used first
+    (ties alphabetical), counted case-insensitively as validation
+    de-duplicates — `Video` and `video` on different skills are one
+    tag. Skills declaring no tags are named as untagged, and invalid
+    folders are counted (their declared tags still count) with the
+    invalid total in the summary. --json emits {directory, summary,
+    tags, untagged} for tooling.
+    """
+    directory = args.directory or str(default_skills_dir())
+    report = library_tags(directory)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+    if not report.skills:
+        print(f"no skills found in {report.directory}")
+        return 0
+    for entry in report.tags:
+        print(f"{entry.tag}  {entry.count} skill(s): "
+              + ", ".join(entry.skills))
+    if report.untagged:
+        print(f"untagged  {len(report.untagged)} skill(s): "
+              + ", ".join(report.untagged))
+    summary = report.summary
+    print(f"tags: {summary['distinct_tags']} distinct tag(s) across "
+          f"{summary['skills']} skill(s) ({summary['tagged']} tagged, "
+          f"{summary['untagged']} untagged"
+          + (f", {summary['invalid']} invalid" if summary['invalid'] else "")
+          + f") in {report.directory}")
+    return 0
+
 def _cmd_show(args: argparse.Namespace) -> int:
     """Show one installed skill in detail, read-only.
 
     `list` names skills and `inspect` shows an archive; `show` is the
-    close look at one installed skill: description, version/author,
+    close look at one installed skill: description, version/author/tags,
     recorded lockfile source (or "unrecorded"), validation status
     with errors/warnings, size, and SKILL.md lines/words. --files
     lists every file with its size (SKILL.md included, caches
@@ -747,6 +787,8 @@ def _cmd_show(args: argparse.Namespace) -> int:
     print(label)
     if detail.description:
         print(f"  {detail.description}")
+    if detail.tags:
+        print(f"  tags: {', '.join(detail.tags)}")
     print(f"  path: {detail.path}")
     if detail.recorded:
         suffix = (f" (installed v{detail.installed_version}"
@@ -1024,7 +1066,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, pin, unpin, bump, outdated, show, rename, remove, doctor, audit, graph, "
+    print("install, update, pin, unpin, bump, outdated, show, tags, rename, remove, doctor, audit, graph, "
           "list, export, and import use this directory when none is given")
     return 0
 
@@ -1168,7 +1210,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1415,6 +1457,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_stats.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_stats.set_defaults(func=_cmd_stats)
+
+    p_tags = sub.add_parser(
+        "tags",
+        help="count declared tags across installed skills: every tag "
+             "with its skill count, most-used first, plus untagged "
+             "skills")
+    p_tags.add_argument(
+        "directory", nargs="?",
+        help="skills directory to census (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_tags.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_tags.set_defaults(func=_cmd_tags)
 
     p_show = sub.add_parser(
         "show",

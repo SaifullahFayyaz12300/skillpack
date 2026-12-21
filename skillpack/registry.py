@@ -22,6 +22,10 @@ Only ``name`` and ``description`` are required; ``source`` is what
 makes an entry installable. Build an index from a folder of skills
 with :func:`build_index` (``skillpack registry build``), then share
 the file however you like — it is just JSON, no server involved.
+Entries built from skill folders carry the ``tags`` declared in each
+``SKILL.md`` frontmatter, so tag search works for a locally built
+index exactly as it does for a hand-written one; installed skills
+surface their declared tags the same way.
 
 The default index lives next to the config file
 (``~/.config/skillpack/registry.json``); ``$SKILLPACK_REGISTRY``
@@ -152,6 +156,7 @@ def installed_entries(directory: str | Path) -> list[RegistryEntry]:
             source=str(skill.path),
             version=skill.result.version,
             author=skill.result.author,
+            tags=list(skill.result.tags),
             installed=True,
         ))
     return entries
@@ -181,6 +186,7 @@ def build_index(directory: str | Path,
             source=source,
             version=skill.result.version,
             author=skill.result.author,
+            tags=list(skill.result.tags),
         ))
     if not entries:
         raise SkillpackError(f"no skills found in {directory}")

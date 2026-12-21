@@ -4,6 +4,45 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-20
+
+### Added
+
+- `tags` frontmatter, end to end: a skill may declare finding-aid
+  tags in `SKILL.md` as a YAML list — flow style
+  (`tags: [video, budget]`) or block style (`tags:` plus indented
+  `-` items); the frontmatter parser now reads flat string lists
+  (quoted items included) alongside scalars, and scalar consumers
+  no longer crash on a list written where a scalar belongs.
+  `validate` recognises `tags` as a known field: a scalar value or
+  an empty entry is an error (search would silently lose it), while
+  an empty list, duplicates (case-insensitive, de-duplicated keeping
+  the first spelling), non-portable tags (lowercase letters, digits,
+  single hyphens — `video-editing`, `4k`), and more than 10 tags
+  warn without failing; a list where `name`/`description`/
+  `version`/`author` belongs is likewise an error. `registry build`
+  carries each skill's declared tags into the index entries it
+  writes, so `search` by tag works for locally built registries,
+  and installed skills are matched by their declared tags too.
+  Tags surface in `show` (human and `--json`, plus
+  `SkillDetail.tags`), `list` (human suffix and `--json`), and
+  `validate --json`; library API gains `ValidationResult.tags`,
+  `SkillInfo.tags`, and `text_field`. The bundled `video-captions`
+  example declares tags. 24 new tests.
+
+- `skillpack tags [DIR] [--json]`: the library-wide tag census —
+  every distinct declared tag with the installed skills carrying
+  it, most-used first (alphabetical ties), plus the untagged
+  skills by name and a tagged/untagged/distinct summary, so
+  coverage gaps and near-duplicate spellings show at a glance.
+  Counting is case-insensitive like validation's de-duplication
+  (`Video` + `video` on different skills are one tag, first
+  spelling shown, a skill counts once per tag); invalid folders
+  are counted with the invalid total in the summary. Defaults to
+  the configured skills directory; `--json` emits
+  `{directory, summary, tags, untagged}`. Library API:
+  `library_tags`, `TagReport`, `TagCount`. 7 new tests.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added

@@ -1,6 +1,7 @@
 ---
 name: video-captions
 description: Write timed captions for short vertical videos (Shorts, Reels, TikTok) — big, bold, word-timed lines synced to the voiceover, with the punchline word emphasized.
+tags: [video, captions, short-form]
 ---
 
 # Video captions

@@ -269,8 +269,15 @@ def _frontmatter(files: dict[str, bytes]) -> tuple[dict[str, str | None],
         fields, _body = parse_frontmatter(text)
     except FrontmatterError as exc:
         return {field: None for field in _FRONTMATTER_FIELDS}, str(exc)
-    return ({field: fields.get(field) or None
-             for field in _FRONTMATTER_FIELDS}, None)
+    def _value(field: str) -> str | None:
+        value = fields.get(field)
+        if isinstance(value, list):
+            # A list where a scalar belongs still diffs readably
+            # instead of crashing the report; validate flags the shape.
+            return ", ".join(value) or None
+        return value or None
+
+    return ({field: _value(field) for field in _FRONTMATTER_FIELDS}, None)
 
 
 def diff_skills(left: str | Path, right: str | Path,
