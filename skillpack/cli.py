@@ -27,6 +27,7 @@ from .pin import list_pins, pin_skills, unpin_skills
 from .preview import PreviewResult, preview_install
 from .prune import prune_library
 from .registry import build_index, registry_path, search, write_index
+from .related import DEFAULT_LIMIT, related_skills
 from .rename import rename_skill
 from .show import show_skill
 from .stats import library_stats
@@ -584,6 +585,37 @@ def _cmd_verify(args: argparse.Namespace) -> int:
           f"{summary['no-baseline']} no-baseline, "
           f"{summary['unrecorded']} unrecorded")
     return 1 if failed else 0
+
+
+def _cmd_related(args: argparse.Namespace) -> int:
+    """Recommend installed skills related to one skill, read-only.
+
+    Every other skill is scored transparently: shared declared
+    tags (10 points each, case-insensitive), direct references
+    either way under `graph`'s definition (8 per direction), and
+    shared meaningful description keywords (1 each, capped at 5,
+    stopwords removed). Ranked by score, ties by name, each line
+    carrying its reasons; the named skill never recommends itself
+    and zero scores are dropped, so no match prints a plain
+    "no related skills" and exits 0. --limit caps the list
+    (default 10); --json emits {directory, name, limit, related}.
+    A path-like or unknown name and a missing directory are
+    errors, as in `show`.
+    """
+    target = args.target or str(default_skills_dir())
+    report = related_skills(target, args.name, limit=args.limit)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+    if not report.related:
+        print(f"no related skills for {report.name} in {report.directory}")
+        return 0
+    print(f"related to {report.name}:")
+    for entry in report.related:
+        print(f"  {entry.name}  score {entry.score} — "
+              + "; ".join(entry.reasons))
+    return 0
+
 
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
@@ -1491,6 +1523,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_show.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_show.set_defaults(func=_cmd_show)
+
+    p_related = sub.add_parser(
+        "related",
+        help="recommend installed skills related to one skill, "
+             "scored by shared tags, direct references, and "
+             "shared description keywords, with reasons")
+    p_related.add_argument(
+        "name", metavar="NAME", help="installed skill name to relate to")
+    p_related.add_argument(
+        "--target", metavar="DIR",
+        help="skills directory to look in (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_related.add_argument(
+        "--limit", type=int, default=DEFAULT_LIMIT, metavar="N",
+        help=f"most recommendations to show (default: {DEFAULT_LIMIT})")
+    p_related.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_related.set_defaults(func=_cmd_related)
 
     p_remove = sub.add_parser(
         "remove",

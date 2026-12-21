@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -551,6 +551,34 @@ met. Invalid folders are counted too — a broken skill's declared
 tags are still its tags — with the invalid total in the summary.
 Read-only; `--json` emits `{directory, summary, tags, untagged}`.
 
+### Find related skills
+
+```bash
+skillpack related credit-saver                  # configured skills directory
+skillpack related credit-saver --target ./skills --limit 5
+skillpack related credit-saver --json           # machine-readable report
+# related to credit-saver:
+#   caption-writer  score 18 — shared tag(s): video (+10); referenced by it (+8)
+#   budget-planner  score 3 — shared word(s): budget, credits, spend (+3)
+```
+
+`related` answers "I use this skill, what else goes with it?" by
+scoring every other installed skill transparently, strongest
+signal first: shared declared tags (10 points each, matched
+case-insensitively as in `tags`), direct references either way
+under `graph`'s definition (8 points per direction, so a mutual
+cross-reference scores 16), and shared meaningful description
+keywords (1 point each, capped at 5 so a wordy description never
+outranks a shared tag; common stopwords are removed). Results are
+ranked by score with alphabetical ties, each line carries its
+reasons, the named skill never recommends itself, and zero scores
+are dropped — no match prints `no related skills` and exits 0.
+`--limit N` caps the list (default 10). A path-like or unknown
+name and a missing directory are errors, as in `show`. Read-only;
+`--json` emits `{directory, name, limit, related}` with each
+entry's score, shared tags, reference directions, shared words,
+and reasons.
+
 ### Show one installed skill
 
 ```bash
@@ -896,7 +924,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       rename_skill, search, show_skill, unpin_skill,
+                       related_skills, rename_skill, search, show_skill, unpin_skill,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -923,6 +951,8 @@ integrity = verify_library("~/.config/skills")  # files still as installed?
 print(integrity.any_modified, integrity.summary)
 web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
+near = related_skills("~/.config/skills", "demo")  # what goes with demo?
+print([(r.name, r.score, r.reasons) for r in near.related])
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
 print(bump.old_version, "->", bump.new_version)  # frontmatter + lockfile
 pin_skill("credit-saver", "~/.config/skills")  # hold a known-good version

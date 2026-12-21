@@ -3,7 +3,7 @@
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, counts declared tags, finds, previews, installs, updates, pins known-good versions against updates, bumps
+skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -14,7 +14,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.29.0"
+__version__ = "0.30.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
@@ -37,6 +37,7 @@ from .pin import PinReport, PinResult, list_pins, pin_skill, pin_skills, pinned_
 from .preview import PreviewResult, preview_install
 from .prune import PruneItem, PruneReport, prune_library
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
+from .related import RelatedReport, RelatedSkill, related_skills
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
@@ -83,6 +84,8 @@ __all__ = [
     "PruneReport",
     "SUPPORTED_SHELLS",
     "RegistryEntry",
+    "RelatedReport",
+    "RelatedSkill",
     "RenameResult",
     "RepoResult",
     "RestoreEntry",
@@ -139,6 +142,7 @@ __all__ = [
     "rename_install",
     "rename_skill",
     "registry_path",
+    "related_skills",
     "pack_skill",
     "preview_install",
     "prune_library",

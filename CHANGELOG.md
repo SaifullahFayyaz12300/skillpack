@@ -4,6 +4,29 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-21
+
+### Added
+
+- `skillpack related NAME [--target DIR] [--limit N] [--json]`:
+  recommend installed skills related to one skill, scored
+  transparently from three signals, strongest first — shared
+  declared tags (10 points each, case-insensitive as in `tags`),
+  direct references either way under `graph`'s definition
+  (8 points per direction, 16 for a mutual cross-reference), and
+  shared meaningful description keywords (1 point each, capped
+  at 5 so a wordy description never outranks a shared tag;
+  stopwords and generic skill vocabulary removed). Ranked by
+  score with alphabetical ties, every recommendation carrying
+  its reasons (shared tags, reference directions, shared words);
+  the named skill never recommends itself, zero scores are
+  dropped, and no match is an empty list (exit 0), not an error.
+  `--limit` caps the list (default 10); a path-like or unknown
+  name, a missing directory, and a limit below 1 are plain
+  errors as in `show`. Read-only; `--json` emits
+  `{directory, name, limit, related}`. Library API:
+  `related_skills`, `RelatedReport`, `RelatedSkill`. 12 new tests.
+
 ## [0.29.0] - 2026-12-20
 
 ### Added
