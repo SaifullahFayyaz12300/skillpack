@@ -14,8 +14,10 @@ from .bundle import export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, list_skills, remove_skill
+from .coverage import library_coverage
 from .diff import diff_skills
 from .doctor import doctor
+from .duplicates import DEFAULT_THRESHOLD, find_duplicates
 from .freeze import freeze_library, restore_freeze, write_freeze
 from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
@@ -617,6 +619,92 @@ def _cmd_related(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_duplicates(args: argparse.Namespace) -> int:
+    """Find near-duplicate installed skills, read-only.
+
+    Every pair is compared three ways: identical normalised
+    SKILL.md body hash (exact-body), or description/body
+    token-set Jaccard similarity at or above --threshold
+    (default 0.8; similar-description / similar-body). Pairs are
+    listed strongest first with their reasons and grouped into
+    connected clusters. Exit code is 1 when any duplicate pair
+    is found (so CI can gate on a redundant library) and 0 when
+    the library is clean; --json emits {directory, threshold,
+    summary, pairs, groups}.
+    """
+    directory = args.directory or str(default_skills_dir())
+    report = find_duplicates(directory, threshold=args.threshold)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if report.any_duplicates else 0
+    if not report.pairs:
+        print(f"no duplicate skills found in {report.directory} "
+              f"({report.skills} skill(s) checked, "
+              f"threshold {report.threshold:.2f})")
+        return 0
+    for pair in report.pairs:
+        print(f"{pair.skills[0]} <-> {pair.skills[1]}  "
+              f"similarity {pair.similarity:.2f} — "
+              + ", ".join(pair.reasons)
+              + f" (description {pair.description_similarity:.2f}, "
+              f"body {pair.body_similarity:.2f})")
+    for group in report.groups:
+        if len(group) > 2:
+            print("group: " + ", ".join(group))
+    summary = report.summary
+    print(f"duplicates: {summary['pairs']} pair(s) in "
+          f"{summary['groups']} group(s) "
+          f"({summary['exact_body']} exact-body) across "
+          f"{summary['skills']} skill(s) checked in {report.directory}")
+    return 1
+
+
+def _cmd_coverage(args: argparse.Namespace) -> int:
+    """Report what each installed skill is still missing, read-only.
+
+    Every skill is checked against eight completeness items
+    (description, version, author, tags, template, example,
+    supporting-files, references) and scored as a percentage
+    present; skills list most-incomplete first with their
+    missing items, then a library summary counts each item.
+    Exit code is 0 by default; --strict exits 1 when any skill
+    is incomplete, and --min N exits 1 when any skill scores
+    below N (0-100), so CI can gate on a completeness floor.
+    --json emits {directory, checks, summary, skills}.
+    """
+    if args.min is not None and not 0 <= args.min <= 100:
+        raise SkillpackError(
+            f"--min must be between 0 and 100, got {args.min}")
+    directory = args.directory or str(default_skills_dir())
+    report = library_coverage(directory)
+    failed = ((args.strict and report.any_incomplete)
+              or (args.min is not None and any(
+                  skill.score < args.min for skill in report.skills)))
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 1 if failed else 0
+    if not report.skills:
+        print(f"no skills found in {report.directory}")
+        return 1 if failed else 0
+    for skill in report.skills:
+        line = f"  {skill.name}  {skill.score}%"
+        if skill.missing:
+            line += " — missing: " + ", ".join(skill.missing)
+        else:
+            line += " — complete"
+        print(line)
+    summary = report.summary
+    by_check = ", ".join(
+        f"{check} {count}/{summary['skills']}"
+        for check, count in summary["by_check"].items())
+    print(f"coverage: {summary['complete']} complete, "
+          f"{summary['incomplete']} incomplete, mean "
+          f"{summary['mean_score']}% across {summary['skills']} "
+          f"skill(s) in {report.directory}")
+    print(f"  by check: {by_check}")
+    return 1 if failed else 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1098,7 +1186,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, pin, unpin, bump, outdated, show, tags, rename, remove, doctor, audit, graph, "
+    print("install, update, pin, unpin, bump, outdated, show, tags, related, duplicates, coverage, rename, remove, doctor, audit, graph, "
           "list, export, and import use this directory when none is given")
     return 0
 
@@ -1242,7 +1330,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1541,6 +1629,47 @@ def build_parser() -> argparse.ArgumentParser:
     p_related.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_related.set_defaults(func=_cmd_related)
+
+    p_duplicates = sub.add_parser(
+        "duplicates",
+        help="find near-duplicate installed skills: identical "
+             "SKILL.md bodies, or description/body token-set "
+             "Jaccard similarity at or above --threshold "
+             "(exit 1 when any pair is found)")
+    p_duplicates.add_argument(
+        "directory", nargs="?",
+        help="skills directory to check (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_duplicates.add_argument(
+        "--threshold", type=float, default=DEFAULT_THRESHOLD,
+        metavar="T",
+        help="similarity at or above which two skills count as "
+             f"near-duplicates, greater than 0 and at most 1 "
+             f"(default: {DEFAULT_THRESHOLD})")
+    p_duplicates.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_duplicates.set_defaults(func=_cmd_duplicates)
+
+    p_coverage = sub.add_parser(
+        "coverage",
+        help="report what each installed skill is still missing "
+             "(description, version, author, tags, template, "
+             "example, supporting files, references) with a "
+             "completeness score per skill")
+    p_coverage.add_argument(
+        "directory", nargs="?",
+        help="skills directory to check (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_coverage.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any skill is incomplete")
+    p_coverage.add_argument(
+        "--min", type=int, default=None, metavar="N",
+        help="exit 1 when any skill scores below N percent "
+             "(0-100)")
+    p_coverage.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_coverage.set_defaults(func=_cmd_coverage)
 
     p_remove = sub.add_parser(
         "remove",

@@ -3,7 +3,7 @@
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds, previews, installs, updates, pins known-good versions against updates, bumps
+skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -14,7 +14,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.30.0"
+__version__ = "0.31.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
@@ -22,8 +22,11 @@ from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, impo
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
 from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills, remove_skill
+from .coverage import CHECKS as COVERAGE_CHECKS
+from .coverage import CoverageReport, SkillCoverage, library_coverage
 from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
+from .duplicates import DuplicatePair, DuplicateReport, find_duplicates
 from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
 from .frontmatter import FrontmatterError, parse_frontmatter, text_field
@@ -55,10 +58,14 @@ __all__ = [
     "BumpReport",
     "BumpResult",
     "BundleSkill",
+    "COVERAGE_CHECKS",
     "Config",
+    "CoverageReport",
     "DiffResult",
     "DoctorIssue",
     "DoctorReport",
+    "DuplicatePair",
+    "DuplicateReport",
     "ExportResult",
     "FIND_SORTS",
     "FreezeEntry",
@@ -91,6 +98,7 @@ __all__ = [
     "RestoreEntry",
     "RestoreReport",
     "SkillAudit",
+    "SkillCoverage",
     "SkillDetail",
     "SkillFile",
     "SkillInfo",
@@ -118,6 +126,7 @@ __all__ = [
     "set_skills_dir",
     "diff_skills",
     "doctor",
+    "find_duplicates",
     "export_bundle",
     "inspect_archive",
     "init_skill",
@@ -128,6 +137,7 @@ __all__ = [
     "hash_skill_files",
     "import_bundle",
     "install_from_github",
+    "library_coverage",
     "library_stats",
     "library_tags",
     "lint_skill",

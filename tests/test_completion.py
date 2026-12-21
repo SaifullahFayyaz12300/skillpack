@@ -7,13 +7,13 @@ from skillpack.cli import build_parser, main
 from skillpack.completion import collect_commands
 
 EXPECTED_COMMANDS = [
-    "init", "validate", "list", "show", "find", "install", "update", "rename", "bump",
+    "init", "validate", "list", "show", "find", "install", "update", "rename", "bump", "duplicates",
     "doctor", "audit", "graph", "pack", "inspect", "config", "completion",
 ]
 
 KEY_OPTIONS = [
     "--json", "--from", "--set-skills-dir", "--force",
-    "--strict", "--limit", "--target", "--output", "--version", "--dry-run", "--set",
+    "--strict", "--limit", "--target", "--output", "--version", "--dry-run", "--set", "--threshold",
 ]
 
 
@@ -109,4 +109,4 @@ def test_generation_follows_the_parser():
 
 def test_public_api_and_version():
     assert SUPPORTED_SHELLS == ("bash", "zsh", "fish")
-    assert __version__ == "0.30.0"
+    assert __version__ == "0.31.0"

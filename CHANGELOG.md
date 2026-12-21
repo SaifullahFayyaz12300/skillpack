@@ -4,6 +4,53 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-21
+
+### Added
+
+- `skillpack coverage [DIR] [--strict] [--min N] [--json]`:
+  report what each installed skill is still missing before it
+  is a complete, shareable package. Every skill is checked
+  against eight fixed items — description, version, author,
+  tags, template file, example (file or body heading),
+  supporting-files, references (a Markdown link in the body)
+  — scored as the percentage present, listed
+  most-incomplete first with missing items named, plus a
+  library summary (complete/incomplete, mean score, per-item
+  counts). Exit code is 0 by default; `--strict` exits 1
+  when any skill is incomplete and `--min N` (0-100) when
+  any skill scores below N, so CI can gate on a completeness
+  floor. Folders without a `SKILL.md` and hidden folders are
+  skipped, invalid folders still take part, caches never
+  count as supporting files. Read-only; `--json` emits
+  `{directory, checks, summary, skills}`. Library API:
+  `library_coverage`, `CoverageReport`, `SkillCoverage`,
+  `COVERAGE_CHECKS`. Shell completion picks the command up
+  from the parser. 15 new tests.
+
+- `skillpack duplicates [DIR] [--threshold T] [--json]`: find
+  near-duplicate installed skills — the opposite of `related`'s
+  discovery question. Every pair is compared three ways,
+  strongest evidence first: identical normalised `SKILL.md`
+  body hash (`exact-body`, similarity 1.0; frontmatter may
+  differ, cosmetic whitespace ignored), or description/body
+  token-set Jaccard similarity (case-folded word tokens, shared
+  over distinct) at or above `--threshold` (default 0.8, must be
+  greater than 0 and at most 1; `similar-description` /
+  `similar-body`, an exact body superseding `similar-body`).
+  Each pair is reported once with its overall similarity,
+  reasons, and both component scores, strongest first, and
+  pairs group into connected clusters so three copies read as
+  one group. Empty bodies/descriptions never match, folders
+  without a `SKILL.md` and hidden folders are skipped, and
+  invalid folders still take part. Exit code is 1 when any
+  duplicate pair is found and 0 when the library is clean, so
+  CI can gate on redundancy. Read-only; `--json` emits
+  `{directory, threshold, summary, pairs, groups}`. Library
+  API: `find_duplicates`, `DuplicateReport`, `DuplicatePair`.
+  Shell completion picks the command up from the parser. 22 new
+  tests.
+
 ## [0.30.0] - 2026-12-21
 
 ### Added

@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -579,6 +579,63 @@ name and a missing directory are errors, as in `show`. Read-only;
 entry's score, shared tags, reference directions, shared words,
 and reasons.
 
+### Find near-duplicate skills
+
+```bash
+skillpack duplicates                           # configured skills directory
+skillpack duplicates ./skills --threshold 0.9  # stricter similarity line
+skillpack duplicates --json                    # machine-readable report
+# alpha <-> beta  similarity 1.00 — exact-body (description 0.00, body 1.00)
+# caption-writer <-> captions-pro  similarity 0.82 — similar-description (description 0.82, body 0.41)
+# duplicates: 2 pair(s) in 2 group(s) (1 exact-body) across 12 skill(s) checked in ./skills
+```
+
+`related` recommends skills that go together; `duplicates` is the
+opposite library-hygiene check — did the same skill get installed
+twice under two names, or are two skills so alike one is
+redundant? Every pair is compared three ways: an identical
+normalised `SKILL.md` body hash (`exact-body`, similarity 1.00;
+frontmatter may differ, cosmetic whitespace is ignored), or
+description/body token-set Jaccard similarity at or above
+`--threshold` (default 0.8; `similar-description` /
+`similar-body`). Text is case-folded into word tokens and the
+score is shared tokens over all distinct tokens, so it is
+transparent and stable. Each pair is listed once, strongest
+first, with its reasons and both component scores, and pairs
+group into connected clusters — three copies form one group.
+Empty bodies and descriptions never match, and folders without a
+`SKILL.md` are skipped. Exit code is 1 when any duplicate pair
+is found (so CI can gate on a redundant library) and 0 when the
+library is clean; `--threshold` must be greater than 0 and at
+most 1. Read-only; `--json` emits `{directory, threshold,
+summary, pairs, groups}`.
+
+### Measure completeness coverage
+
+```bash
+skillpack coverage                      # configured skills directory
+skillpack coverage ./skills --strict    # exit 1 if any skill is incomplete
+skillpack coverage ./skills --min 75    # exit 1 if any skill scores below 75%
+skillpack coverage --json               # machine-readable report
+#   bare  12% — missing: version, author, tags, template, example, supporting-files, references
+#   full  100% — complete
+# coverage: 1 complete, 1 incomplete, mean 56% across 2 skill(s) in ./skills
+#   by check: description 2/2, version 1/2, author 1/2, tags 1/2, template 1/2, example 1/2, supporting-files 1/2, references 1/2
+```
+
+`audit` asks whether the library is healthy and `stats` how big it
+is; `coverage` asks what each skill is still missing before it is a
+complete, shareable package. Every skill is checked against the same
+eight items — description, version, author, tags, a template file,
+an example (file or heading), supporting files, and references
+(a Markdown link in the body) — and scored as the percentage
+present. Skills list most-incomplete first, so the output is a work
+list, and the summary counts each item across the library so the
+most common gap is visible at a glance. Exit code is 0 by default;
+`--strict` exits 1 when any skill is incomplete and `--min N` when
+any skill scores below N, so CI can gate on a completeness floor.
+Read-only; `--json` emits `{directory, checks, summary, skills}`.
+
 ### Show one installed skill
 
 ```bash
@@ -924,7 +981,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       related_skills, rename_skill, search, show_skill, unpin_skill,
+                       find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -953,6 +1010,9 @@ web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
 near = related_skills("~/.config/skills", "demo")  # what goes with demo?
 print([(r.name, r.score, r.reasons) for r in near.related])
+dupes = find_duplicates("~/.config/skills")  # same skill twice?
+coverage = library_coverage("~/.config/skills")  # what is each skill missing?
+print(dupes.summary, dupes.groups)
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
 print(bump.old_version, "->", bump.new_version)  # frontmatter + lockfile
 pin_skill("credit-saver", "~/.config/skills")  # hold a known-good version
