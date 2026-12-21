@@ -14,7 +14,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.31.0"
+__version__ = "0.31.1"
 
 from .audit import AuditReport, SkillAudit, audit
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version

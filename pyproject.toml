@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "skillpack"
-version = "0.31.0"
+name = "skill-pack"
+version = "0.31.1"
 description = "Package, validate, find, install, audit, and share reusable skills for AI assistants"
 readme = "README.md"
 license = "MIT"

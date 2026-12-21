@@ -90,7 +90,7 @@ most from the QC checks.
 Install from PyPI:
 
 ```bash
-pip install skillpack
+pip install skill-pack
 ```
 
 Or install the latest development version from git:
