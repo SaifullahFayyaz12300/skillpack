@@ -4,6 +4,47 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-22
+
+### Added
+
+- `skillpack catalog [DIR] [-o FILE] [--title TITLE]`: render the
+  whole library as one self-contained HTML catalog page that can be
+  opened in any browser or shared as a single file. Every skill gets
+  a card — name, description, version/author, declared tags,
+  validation status with errors and warnings (invalid skills are
+  shown, never dropped or fatal), file and `SKILL.md` word counts,
+  and the recorded install source when the lockfile has one. A
+  search box plus status and tag filters narrow the cards in place
+  via inline JavaScript; the page carries inline CSS/JS only, with
+  no external assets, fonts, or network requests. All user content
+  (title, names, descriptions, tags, errors, sources) is
+  HTML-escaped, ordering is deterministic (skills by name, filter
+  tags alphabetical, no timestamp), hidden folders are skipped, and
+  an empty library renders an empty page. Without `-o` the page
+  goes to stdout. Library API: `build_catalog`, `render_catalog`,
+  `write_catalog`, `CatalogReport`, `CatalogEntry`,
+  `DEFAULT_CATALOG_TITLE`. Shell completion picks the command up
+  from the parser. 13 new tests.
+
+- `skillpack prune [DIR] [--dry-run] [--json]` extended: the skills
+  directory is now the positional `DIR` argument (`--target DIR`
+  kept as the older spelling; naming two different directories is
+  a usage error, exit 2). Prune now also clears `.mypy_cache` /
+  `.ruff_cache` folders, `Thumbs.db`, and stray `.pyc`/`.pyo`
+  bytecode alongside `__pycache__` / `.pytest_cache` / `.DS_Store`;
+  folders holding only caches are removed whole instead of being
+  left empty, and empty sub-folders inside a skill folder are
+  pruned while the skill itself never is. Hidden folders inside a
+  skill (its `.git` internals) are no longer entered, symlinks are
+  never followed (a symlinked `__pycache__` is left alone), and
+  each item reports the bytes it reclaims — `--json` gains
+  `total_bytes`, a per-kind `summary`, and per-item `bytes`.
+  Exit codes documented: 0 clean/pruned (dry-run findings
+  included), 1 missing directory or delete failure, 2 contradictory
+  directories. Library API: `CACHE_DIRS`, `CACHE_FILES`,
+  `CACHE_SUFFIXES` exported alongside `prune_library`. 8 new tests.
+
 ## [0.31.1] - 2026-12-21
 
 ### Changed

@@ -142,3 +142,127 @@ def test_cli_prune_and_json(tmp_path, capsys):
 
     assert main(["prune", "--target", str(target)]) == 0
     assert "nothing to prune" in capsys.readouterr().out
+
+
+def test_cache_only_folder_removed_whole(tmp_path):
+    target = install(tmp_path)
+    hollow = target / "hollow"
+    (hollow / "__pycache__").mkdir(parents=True)
+    (hollow / "__pycache__" / "x.pyc").write_bytes(b"12345")
+    (hollow / ".DS_Store").write_bytes(b"123")
+    report = prune_library(target)
+    assert sorted(kinds(report)) == sorted([
+        ("cache", "hollow/__pycache__"), ("cache", "hollow/.DS_Store"),
+        ("empty-dir", "hollow")])
+    assert report.total_bytes == 8
+    assert not hollow.exists()
+    assert (target / "alpha" / "SKILL.md").is_file()
+
+
+def test_empty_subfolder_inside_skill_removed_skill_kept(tmp_path):
+    target = install(tmp_path)
+    (target / "alpha" / "templates" / "nested").mkdir(parents=True)
+    (target / "alpha" / "examples").mkdir()
+    (target / "alpha" / "examples" / "demo.md").write_text(
+        "keep", encoding="utf-8")
+    report = prune_library(target)
+    assert kinds(report) == [("empty-dir", "alpha/templates")]
+    assert not (target / "alpha" / "templates").exists()
+    assert (target / "alpha" / "examples" / "demo.md").is_file()
+    assert (target / "alpha" / "SKILL.md").is_file()
+
+
+def test_hidden_folder_inside_skill_never_entered(tmp_path):
+    target = install(tmp_path)
+    git_cache = target / "alpha" / ".git" / "__pycache__"
+    git_cache.mkdir(parents=True)
+    (git_cache / "x.pyc").write_bytes(b"\x00")
+    (target / "alpha" / ".hidden-empty").mkdir()
+    report = prune_library(target)
+    assert report.count == 0
+    assert (git_cache / "x.pyc").is_file()
+    assert (target / "alpha" / ".hidden-empty").is_dir()
+
+
+def test_symlinked_cache_never_followed(tmp_path):
+    target = install(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "precious.txt").write_text("keep", encoding="utf-8")
+    (target / "alpha" / "__pycache__").symlink_to(outside)
+    (target / "linked-skill").symlink_to(outside)
+    report = prune_library(target)
+    assert report.count == 0
+    assert (outside / "precious.txt").is_file()
+    assert (target / "alpha" / "__pycache__").is_symlink()
+
+
+def test_new_junk_kinds_and_bytes(tmp_path):
+    target = install(tmp_path)
+    for name in (".mypy_cache", ".ruff_cache", ".pytest_cache"):
+        folder = target / "alpha" / name
+        folder.mkdir()
+        (folder / "state").write_bytes(b"1234")
+    (target / "alpha" / "Thumbs.db").write_bytes(b"12")
+    (target / "alpha" / "stray.pyc").write_bytes(b"123")
+    (target / "top.pyo").write_bytes(b"1")
+    report = prune_library(target)
+    assert report.summary == {"orphan-lock": 0, "empty-dir": 0,
+                              "broken-symlink": 0, "cache": 6,
+                              "total": 6}
+    assert report.total_bytes == 4 * 3 + 2 + 3 + 1
+    assert (target / "alpha" / "SKILL.md").is_file()
+
+
+def test_summary_and_json_shape(tmp_path):
+    target = install(tmp_path)
+    shutil.rmtree(target / "alpha")
+    (target / "hollow").mkdir()
+    (target / ".DS_Store").write_bytes(b"12345")
+    payload = prune_library(target, dry_run=True).to_dict()
+    assert payload["dry_run"] is True
+    assert payload["count"] == 3
+    assert payload["total_bytes"] == 5
+    assert payload["summary"] == {"orphan-lock": 1, "empty-dir": 1,
+                                  "broken-symlink": 0, "cache": 1,
+                                  "total": 3}
+    assert all("bytes" in item for item in payload["items"])
+    # Dry run wrote nothing.
+    assert "alpha" in read_lock(target)
+    assert (target / "hollow").is_dir()
+    assert (target / ".DS_Store").is_file()
+
+
+def test_cli_positional_dir_and_exit_codes(tmp_path, capsys):
+    target = install(tmp_path)
+    (target / "hollow").mkdir()
+    assert main(["prune", str(target), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "would prune: hollow" in out
+    assert (target / "hollow").is_dir()
+
+    # DIR and --target agreeing is fine; disagreeing is usage error 2.
+    assert main(["prune", str(target), "--target", str(target),
+                 "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["summary"]["empty-dir"] == 1
+    assert not (target / "hollow").exists()
+    assert main(["prune", str(target), "--target",
+                 str(tmp_path / "elsewhere")]) == 2
+    assert "two different directories" in capsys.readouterr().err
+
+    # Missing directory is an error (1), never a silent success.
+    assert main(["prune", str(tmp_path / "nope")]) == 1
+    assert "does not exist" in capsys.readouterr().err
+
+
+def test_cli_reports_reclaimed_bytes(tmp_path, capsys):
+    target = install(tmp_path)
+    cache = target / "alpha" / "__pycache__"
+    cache.mkdir()
+    (cache / "x.pyc").write_bytes(b"x" * 2048)
+    assert main(["prune", str(target), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "would prune: alpha/__pycache__ (cache) (2.0 KiB)" in out
+    assert "would be reclaimed" in out
+    assert cache.is_dir()

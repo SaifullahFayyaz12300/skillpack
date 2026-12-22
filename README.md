@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -429,28 +429,36 @@ results}`.
 
 ```bash
 skillpack prune                   # configured skills directory
-skillpack prune --target ./skills --dry-run   # report only, delete nothing
-skillpack prune --json
+skillpack prune ./skills --dry-run   # report only, delete nothing
+skillpack prune --json            # --target ./skills is the older spelling
 # pruned: old-skill (orphan-lock) — lockfile entry with no folder (was from github:alice/pack) — update would resurrect it
-# pruned: hollow (empty-dir) — folder holding no files — loads as nothing
-# pruned: alpha/__pycache__ (cache) — cache inside a skill folder
-# summary: 3 item(s) pruned
+# pruned: hollow (empty-dir) — folder holding no real files — loads as nothing
+# pruned: alpha/__pycache__ (cache) (2.0 KiB) — cache inside a skill folder
+# summary: 3 item(s) pruned (2.0 KiB reclaimed)
 ```
 
-`doctor` reports what is wrong with a library; `prune` removes the
-parts that are unambiguously junk and can never be a skill: orphan
-lockfile entries whose folder is gone (left in place, `update` would
-resurrect a skill you deleted by hand), empty folders holding no
-files at all, broken symlinks, and caches (`__pycache__`,
-`.pytest_cache`, `.DS_Store` — at the top level or inside skill
-folders; they are already excluded from packs, hashes, and bundles,
-prune deletes the bytes instead of just ignoring them). Anything
-with real content is never touched — a folder holding files, valid
-skill or not, a stray file, a working symlink, and hidden folders
-all stay exactly as found; their fate is your call via `remove` or
-by hand. `--dry-run` prints the same list and deletes nothing, and
-a missing directory is an error, never a silent success on a typo'd
-path. `--json` emits `{target, dry_run, count, items}`.
+`doctor` reports what is wrong with a library; `prune [DIR]` removes
+the parts that are unambiguously junk and can never be a skill:
+orphan lockfile entries whose folder is gone (left in place,
+`update` would resurrect a skill you deleted by hand), empty
+folders holding no real files (including folders holding only
+caches, and empty sub-folders inside a skill), broken symlinks, and
+caches (`__pycache__`, `.pytest_cache`, `.mypy_cache`,
+`.ruff_cache`, `.DS_Store`, `Thumbs.db`, stray `.pyc`/`.pyo` — at
+the top level or inside skill folders; they are already excluded
+from packs, hashes, and bundles, prune deletes the bytes instead of
+just ignoring them, and reports how many bytes each item reclaims).
+Anything with real content is never touched — a folder holding
+files (a valid skill above all), a stray file, a working symlink,
+and hidden folders (including a skill's own `.git`) all stay exactly
+as found; their fate is your call via `remove` or by hand, and
+symlinks are never followed. `--dry-run` prints the same list and
+deletes nothing. Exit codes: 0 when the library is clean or
+everything found was pruned (a dry run that finds junk still exits
+0 — it is a report, not a failure), 1 when the directory does not
+exist or an item cannot be deleted, 2 when DIR and `--target` name
+different directories. `--json` emits `{target, dry_run, count,
+total_bytes, summary, items}`.
 
 ### Verify installed files have not drifted
 
@@ -635,6 +643,29 @@ most common gap is visible at a glance. Exit code is 0 by default;
 `--strict` exits 1 when any skill is incomplete and `--min N` when
 any skill scores below N, so CI can gate on a completeness floor.
 Read-only; `--json` emits `{directory, checks, summary, skills}`.
+
+### Browse the library as an HTML catalog
+
+```bash
+skillpack catalog                              # HTML page to stdout
+skillpack catalog ./skills -o catalog.html     # write one shareable file
+skillpack catalog ./skills --title "Team Skills" -o catalog.html
+# catalog: 12 skill(s) (11 valid, 1 invalid) from ./skills -> catalog.html
+```
+
+`list` names the skills and `show` details one; `catalog` renders the
+whole library as a single self-contained HTML page you can open in any
+browser or share as one file. Every skill gets a card — name,
+description, version and author, declared tags, validation status with
+its errors and warnings (a broken skill is shown, never silently
+dropped), file and `SKILL.md` word counts, and the recorded install
+source when the lockfile has one. A search box plus status and tag
+filters narrow the cards in place. The page carries its own inline CSS
+and JavaScript — no external assets, fonts, or network requests — every
+piece of skill content is HTML-escaped, and ordering is deterministic
+(skills by name, no timestamp), so regenerating an unchanged library
+produces the identical file. Without `-o` the page goes to stdout;
+invalid skills do not fail the command.
 
 ### Show one installed skill
 
@@ -981,7 +1012,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill,
+                       build_catalog, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -1012,6 +1043,7 @@ near = related_skills("~/.config/skills", "demo")  # what goes with demo?
 print([(r.name, r.score, r.reasons) for r in near.related])
 dupes = find_duplicates("~/.config/skills")  # same skill twice?
 coverage = library_coverage("~/.config/skills")  # what is each skill missing?
+page = build_catalog("~/.config/skills", title="My Skills").to_html()  # shareable HTML catalog
 print(dupes.summary, dupes.groups)
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
 print(bump.old_version, "->", bump.new_version)  # frontmatter + lockfile

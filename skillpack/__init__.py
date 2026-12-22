@@ -3,7 +3,8 @@
 A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
-skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage, finds, previews, installs, updates, pins known-good versions against updates, bumps
+skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
+renders an HTML catalog of the library, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -14,9 +15,11 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.31.1"
+__version__ = "0.32.0"
 
 from .audit import AuditReport, SkillAudit, audit
+from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
+                      build_catalog, render_catalog, write_catalog)
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
@@ -38,7 +41,8 @@ from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_gra
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .pin import PinReport, PinResult, list_pins, pin_skill, pin_skills, pinned_names, unpin_skill, unpin_skills
 from .preview import PreviewResult, preview_install
-from .prune import PruneItem, PruneReport, prune_library
+from .prune import (CACHE_DIRS, CACHE_FILES, CACHE_SUFFIXES, PruneItem,
+                    PruneReport, prune_library)
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
 from .related import RelatedReport, RelatedSkill, related_skills
 from .rename import RenameResult, rename_skill
@@ -55,10 +59,16 @@ __all__ = [
     "AuditReport",
     "BrokenReference",
     "BUMP_PARTS",
+    "CACHE_DIRS",
+    "CACHE_FILES",
+    "CACHE_SUFFIXES",
     "BumpReport",
     "BumpResult",
     "BundleSkill",
+    "CatalogEntry",
+    "CatalogReport",
     "COVERAGE_CHECKS",
+    "DEFAULT_CATALOG_TITLE",
     "Config",
     "CoverageReport",
     "DiffResult",
@@ -118,6 +128,7 @@ __all__ = [
     "bump_skills",
     "bump_version",
     "audit",
+    "build_catalog",
     "build_index",
     "check_outdated",
     "config_path",
@@ -153,6 +164,7 @@ __all__ = [
     "rename_skill",
     "registry_path",
     "related_skills",
+    "render_catalog",
     "pack_skill",
     "preview_install",
     "prune_library",
@@ -173,6 +185,7 @@ __all__ = [
     "read_freeze",
     "restore_freeze",
     "verify_library",
+    "write_catalog",
     "write_freeze",
     "write_index",
 ]

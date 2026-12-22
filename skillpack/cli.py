@@ -11,6 +11,7 @@ from . import __version__
 from .audit import audit
 from .bump import BUMP_PARTS, bump_skills
 from .bundle import export_bundle, import_bundle
+from .catalog import build_catalog
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, list_skills, remove_skill
@@ -705,6 +706,34 @@ def _cmd_coverage(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+
+def _cmd_catalog(args: argparse.Namespace) -> int:
+    """Render the library as one self-contained HTML catalog page.
+
+    Every skill gets a card — name, description, version/author,
+    tags, validation status with errors/warnings, file and word
+    counts, recorded source — searchable and filterable in the
+    browser with inline JS; no external assets or network. All
+    user content is HTML-escaped and ordering is deterministic.
+    Without -o the page goes to stdout; invalid skills are shown,
+    not fatal, so the exit code is 0 whenever the page renders.
+    """
+    directory = args.directory or str(default_skills_dir())
+    report = build_catalog(directory, title=args.title)
+    page = report.to_html()
+    if args.output:
+        destination = Path(args.output).expanduser()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(page, encoding="utf-8")
+        summary = report.summary
+        print(f"catalog: {summary['skills']} skill(s) "
+              f"({summary['valid']} valid, {summary['invalid']} invalid) "
+              f"from {directory} -> {destination}")
+    else:
+        print(page, end="")
+    return 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -753,13 +782,32 @@ def _cmd_remove(args: argparse.Namespace) -> int:
 def _cmd_prune(args: argparse.Namespace) -> int:
     """Remove unambiguous junk from the skills directory.
 
-    Orphan lockfile entries (folder gone — `update` would resurrect
-    the skill), empty folders, broken symlinks, and caches
-    (`__pycache__`, `.pytest_cache`, `.DS_Store`, including inside
-    skill folders). Anything with real content is never touched.
-    --dry-run reports the same list and deletes nothing.
+    `prune [DIR] [--dry-run] [--json]` (DIR defaults to the
+    configured skills directory; --target DIR is the older spelling
+    of the same thing). Orphan lockfile entries (folder gone —
+    `update` would resurrect the skill), empty folders (including
+    empty sub-folders inside a skill, and folders holding only
+    caches), broken symlinks, and caches (`__pycache__`,
+    `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.DS_Store`,
+    `Thumbs.db`, stray `.pyc`/`.pyo`, including inside skill
+    folders). Anything with real content is never touched, a valid
+    skill folder is never deleted, and symlinks are never followed.
+    --dry-run reports the same list and deletes nothing; --json
+    emits {target, dry_run, count, total_bytes, summary, items}.
+    Exit codes: 0 when the library is clean or everything found was
+    pruned (a dry run that finds junk still exits 0 — it is a
+    report, not a failure), 1 when the directory does not exist or
+    an item cannot be deleted, 2 for a contradictory invocation
+    (DIR and --target naming different directories).
     """
-    target = args.target or str(default_skills_dir())
+    if (args.directory and args.target
+            and Path(args.directory).expanduser()
+            != Path(args.target).expanduser()):
+        print(f"error: prune got two different directories: "
+              f"{args.directory} and --target {args.target} — "
+              "pass one", file=sys.stderr)
+        return 2
+    target = args.directory or args.target or str(default_skills_dir())
     report = prune_library(target, dry_run=args.dry_run)
     if args.json:
         print(json.dumps(report.to_dict(), indent=2))
@@ -769,9 +817,14 @@ def _cmd_prune(args: argparse.Namespace) -> int:
         return 0
     verb = "would prune" if args.dry_run else "pruned"
     for item in report.items:
-        print(f"{verb}: {item.name} ({item.kind}) — {item.detail}")
+        size = (f" ({_human_bytes(item.bytes)})" if item.bytes else "")
+        print(f"{verb}: {item.name} ({item.kind}){size} — {item.detail}")
+    reclaimed = (f" ({_human_bytes(report.total_bytes)} "
+                 + ("would be reclaimed" if args.dry_run else "reclaimed")
+                 + ")" if report.total_bytes else "")
     print(f"summary: {report.count} item(s) "
-          + ("would be pruned" if args.dry_run else "pruned"))
+          + ("would be pruned" if args.dry_run else "pruned")
+          + reclaimed)
     return 0
 
 
@@ -1186,7 +1239,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, pin, unpin, bump, outdated, show, tags, related, duplicates, coverage, rename, remove, doctor, audit, graph, "
+    print("install, update, pin, unpin, bump, outdated, show, tags, related, duplicates, coverage, catalog, rename, remove, doctor, audit, graph, "
           "list, export, and import use this directory when none is given")
     return 0
 
@@ -1330,7 +1383,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1671,6 +1724,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="machine-readable JSON report")
     p_coverage.set_defaults(func=_cmd_coverage)
 
+
+    p_catalog = sub.add_parser(
+        "catalog",
+        help="render the library as one self-contained, searchable "
+             "HTML catalog page (inline CSS/JS, no external assets)")
+    p_catalog.add_argument(
+        "directory", nargs="?",
+        help="skills directory to catalog (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_catalog.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="catalog file to write (default: print HTML to stdout)")
+    p_catalog.add_argument(
+        "--title", metavar="TITLE",
+        help="page title (default: Skill catalog)")
+    p_catalog.set_defaults(func=_cmd_catalog)
+
     p_remove = sub.add_parser(
         "remove",
         help="remove installed skills and their lockfile entries")
@@ -1692,11 +1762,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_prune = sub.add_parser(
         "prune",
         help="remove junk from the skills directory: orphan lockfile "
-             "entries, empty folders, broken symlinks, caches")
+             "entries, empty folders, broken symlinks, caches "
+             "(exit 0 clean/pruned, 1 missing directory or delete "
+             "failure, 2 contradictory directories)")
     p_prune.add_argument(
-        "--target", metavar="DIR",
+        "directory", nargs="?", metavar="DIR",
         help="skills directory to prune (default: configured "
              "skills directory, see `skillpack config`)")
+    p_prune.add_argument(
+        "--target", metavar="DIR",
+        help="same as the DIR argument (older spelling)")
     p_prune.add_argument(
         "--dry-run", action="store_true",
         help="show what would be pruned without deleting anything")
