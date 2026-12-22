@@ -4,7 +4,7 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
-renders an HTML catalog of the library, finds, previews, installs, updates, pins known-good versions against updates, bumps
+renders an HTML catalog of the library, renders a Markdown index table for a README, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -15,7 +15,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.32.0"
+__version__ = "0.33.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -38,6 +38,9 @@ from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import FIND_SORTS, GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
+from .index import (DEFAULT_INDEX_TITLE, SkillIndexEntry,
+                    SkillIndexReport, build_skill_index,
+                    render_skill_index, write_skill_index)
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .pin import PinReport, PinResult, list_pins, pin_skill, pin_skills, pinned_names, unpin_skill, unpin_skills
 from .preview import PreviewResult, preview_install
@@ -69,6 +72,7 @@ __all__ = [
     "CatalogReport",
     "COVERAGE_CHECKS",
     "DEFAULT_CATALOG_TITLE",
+    "DEFAULT_INDEX_TITLE",
     "Config",
     "CoverageReport",
     "DiffResult",
@@ -111,6 +115,8 @@ __all__ = [
     "SkillCoverage",
     "SkillDetail",
     "SkillFile",
+    "SkillIndexEntry",
+    "SkillIndexReport",
     "SkillInfo",
     "SkillNode",
     "SkillStats",
@@ -129,6 +135,7 @@ __all__ = [
     "bump_version",
     "audit",
     "build_catalog",
+    "build_skill_index",
     "build_index",
     "check_outdated",
     "config_path",
@@ -165,6 +172,7 @@ __all__ = [
     "registry_path",
     "related_skills",
     "render_catalog",
+    "render_skill_index",
     "pack_skill",
     "preview_install",
     "prune_library",
@@ -186,6 +194,7 @@ __all__ = [
     "restore_freeze",
     "verify_library",
     "write_catalog",
+    "write_skill_index",
     "write_freeze",
     "write_index",
 ]

@@ -22,6 +22,7 @@ from .duplicates import DEFAULT_THRESHOLD, find_duplicates
 from .freeze import freeze_library, restore_freeze, write_freeze
 from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
+from .index import build_skill_index
 from .lint import lint_skills
 from .lockfile import forget_install, read_lock
 from .outdated import check_outdated
@@ -734,6 +735,39 @@ def _cmd_catalog(args: argparse.Namespace) -> int:
     return 0
 
 
+
+def _cmd_index(args: argparse.Namespace) -> int:
+    """Render the library as a deterministic Markdown index table.
+
+    One row per skill — name, description, version, author,
+    recorded install source, status — sorted by name with no
+    timestamp or local path embedded, so the output can be
+    committed as (or pasted into) a README and only diffs when
+    the library changes. Pipes and newlines in skill content are
+    escaped so a description cannot break the table; invalid
+    skills are shown with their errors, not fatal, so the exit
+    code is 0 whenever the index renders. Without -o the index
+    goes to stdout and nothing is written; --json emits
+    {directory, title, summary, skills} instead of Markdown
+    (written to the -o file when one is given).
+    """
+    directory = args.directory or str(default_skills_dir())
+    report = build_skill_index(directory, title=args.title)
+    text = (json.dumps(report.to_dict(), indent=2) + "\n"
+            if args.json else report.to_markdown())
+    if args.output:
+        destination = Path(args.output).expanduser()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text, encoding="utf-8")
+        summary = report.summary
+        print(f"index: {summary['skills']} skill(s) "
+              f"({summary['valid']} valid, {summary['invalid']} invalid) "
+              f"from {directory} -> {destination}")
+    else:
+        print(text, end="")
+    return 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1239,7 +1273,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"skills directory: {config.skills_dir} (from {config.skills_dir_source})")
     if config.skills_dir_source == "env":
         print("SKILLPACK_SKILLS_DIR is set and overrides the config file")
-    print("install, update, pin, unpin, bump, outdated, show, tags, related, duplicates, coverage, catalog, rename, remove, doctor, audit, graph, "
+    print("install, update, pin, unpin, bump, outdated, show, tags, related, duplicates, coverage, catalog, index, rename, remove, doctor, audit, graph, "
           "list, export, and import use this directory when none is given")
     return 0
 
@@ -1383,7 +1417,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1740,6 +1774,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--title", metavar="TITLE",
         help="page title (default: Skill catalog)")
     p_catalog.set_defaults(func=_cmd_catalog)
+
+    p_index = sub.add_parser(
+        "index",
+        help="render the library as a deterministic Markdown "
+             "index table for a README (name, description, "
+             "version, author, source, status)")
+    p_index.add_argument(
+        "directory", nargs="?", metavar="DIR",
+        help="skills directory to index (default: configured "
+             "skills directory, see `skillpack config`)")
+    p_index.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="index file to write (default: print to stdout, "
+             "nothing written)")
+    p_index.add_argument(
+        "--title", metavar="TITLE",
+        help="index heading (default: Skills)")
+    p_index.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_index.set_defaults(func=_cmd_index)
 
     p_remove = sub.add_parser(
         "remove",

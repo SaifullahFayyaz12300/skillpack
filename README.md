@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -667,6 +667,31 @@ piece of skill content is HTML-escaped, and ordering is deterministic
 produces the identical file. Without `-o` the page goes to stdout;
 invalid skills do not fail the command.
 
+
+### Index the library in a README
+
+```bash
+skillpack index                                # Markdown table to stdout
+skillpack index ./skills -o INDEX.md           # write the index file
+skillpack index ./skills --title "Team Skills" -o README-skills.md
+skillpack index ./skills --json                # machine-readable report
+# index: 12 skill(s) (11 valid, 1 invalid) from ./skills -> INDEX.md
+```
+
+`catalog` renders an HTML page to browse; `index` renders the same
+library as a Markdown table you can commit as (or paste into) a
+README — one row per skill with its name, description, version,
+author, recorded install source, and status. Invalid skills are
+shown with their validation errors in the status column, never
+silently dropped, and missing version/author/source values render
+as an em dash. Output is deterministic — skills sorted by name, no
+timestamp and no local path embedded — so regenerating an unchanged
+library produces the identical file and the diff only moves when
+the library does. Pipes and newlines in skill content are escaped,
+so a description cannot break the table. Without `-o` the index
+goes to stdout and nothing is written; `--json` emits
+`{directory, title, summary, skills}` instead of Markdown.
+
 ### Show one installed skill
 
 ```bash
@@ -1012,7 +1037,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill,
+                       build_catalog, build_skill_index, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -1044,6 +1069,7 @@ print([(r.name, r.score, r.reasons) for r in near.related])
 dupes = find_duplicates("~/.config/skills")  # same skill twice?
 coverage = library_coverage("~/.config/skills")  # what is each skill missing?
 page = build_catalog("~/.config/skills", title="My Skills").to_html()  # shareable HTML catalog
+table = build_skill_index("~/.config/skills").to_markdown()  # README index table
 print(dupes.summary, dupes.groups)
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
 print(bump.old_version, "->", bump.new_version)  # frontmatter + lockfile

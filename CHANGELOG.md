@@ -4,6 +4,31 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-22
+
+### Added
+
+- `skillpack index [DIR] [-o FILE] [--title TITLE] [--json]`:
+  render the library as a deterministic Markdown index table that
+  can be committed as (or pasted into) a README. One row per skill
+  — name, description, version, author, recorded install source
+  when the lockfile has one, and a status column showing invalid
+  skills with their validation errors (shown, never dropped or
+  fatal) and warning counts for valid ones. Missing
+  version/author/source values render as an em dash. Skills sort
+  by name and no timestamp or local directory path is embedded, so
+  regenerating an unchanged library produces the identical file.
+  Pipes, newlines, backslashes, backticks, and brackets in skill
+  content are escaped so a description cannot break the table or
+  smuggle in Markdown of its own; hidden folders are skipped and
+  an empty library renders an empty index. Without `-o` the index
+  goes to stdout and nothing is written; `--json` emits
+  `{directory, title, summary, skills}` (to the `-o` file when one
+  is given). Library API: `build_skill_index`,
+  `render_skill_index`, `write_skill_index`, `SkillIndexReport`,
+  `SkillIndexEntry`, `DEFAULT_INDEX_TITLE`. Shell completion picks
+  the command up from the parser. 15 new tests.
+
 ## [0.32.0] - 2026-12-22
 
 ### Added
