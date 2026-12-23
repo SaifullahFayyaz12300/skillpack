@@ -12,6 +12,7 @@ from .audit import audit
 from .bump import BUMP_PARTS, bump_skills
 from .bundle import export_bundle, import_bundle
 from .catalog import build_catalog
+from .changelog import build_changelog
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, list_skills, remove_skill
@@ -30,6 +31,7 @@ from .pack import archive_sha256, inspect_archive, pack_skill
 from .pin import list_pins, pin_skills, unpin_skills
 from .preview import PreviewResult, preview_install
 from .prune import prune_library
+from .readme import build_readme, write_readme
 from .registry import build_index, registry_path, search, write_index
 from .related import DEFAULT_LIMIT, related_skills
 from .rename import rename_skill
@@ -768,6 +770,93 @@ def _cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_changelog(args: argparse.Namespace) -> int:
+    """Render what changed between two library snapshots.
+
+    Each side is a skills directory, a freeze file, or a lockfile,
+    in any combination — freeze before an upgrade round, then
+    changelog the freeze file against the live library. Added,
+    removed, and changed skills (version with upgrade/downgrade
+    direction, recorded source, pin state, description) render as
+    deterministic Markdown for release notes; fields a snapshot
+    shape cannot know (a freeze file has no pin state, an
+    unrecorded folder no source) never report as changed. Without
+    -o the changelog goes to stdout and nothing is written; --json
+    emits {title, old, new, summary, any_changes, added, removed,
+    changed, unchanged}. Exit code is 0 whenever the changelog
+    renders, unless --check gates on it: 1 when anything changed,
+    so CI can fail on library drift.
+    """
+    report = build_changelog(args.old, args.new, title=args.title)
+    text = (json.dumps(report.to_dict(), indent=2) + "\n"
+            if args.json else report.to_markdown())
+    if args.output:
+        destination = Path(args.output).expanduser()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text, encoding="utf-8")
+        summary = report.summary
+        print(f"changelog: {summary['added']} added, "
+              f"{summary['removed']} removed, "
+              f"{summary['changed']} changed, "
+              f"{summary['unchanged']} unchanged "
+              f"({report.old.kind} -> {report.new.kind}) "
+              f"-> {destination}")
+    else:
+        print(text, end="")
+    return 1 if args.check and report.any_changes else 0
+
+
+def _cmd_readme(args: argparse.Namespace) -> int:
+    """Generate a README.md for a skill, or every skill in a library.
+
+    PATH is one skill folder (it contains SKILL.md) or a library
+    directory whose subfolders containing SKILL.md are its skills.
+    The README comes from the frontmatter — title, description,
+    version/author/tags when declared — plus a generic install
+    hint and a file listing with sizes (caches excluded, the
+    README never lists itself); output is deterministic and user
+    content is Markdown-escaped. Without --write nothing is
+    written: a single skill's README goes to stdout, a library
+    previews each README under an HTML-comment separator. --write
+    writes README.md into each skill folder, refusing to
+    overwrite an existing one (reported skipped) unless --force.
+    --json emits {path, kind, summary, skills} with each skill's
+    status (generated/written/skipped) instead of Markdown. An
+    invalid skill still gets a README, with a Validation section
+    listing its errors. Exit code: 0 when every skill is valid
+    and nothing was skipped, 1 when any skill is invalid, any
+    README was skipped, or PATH is not a skill/library.
+    """
+    report = (write_readme(args.path, force=args.force)
+              if args.write else build_readme(args.path))
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    elif args.write:
+        for skill in report.skills:
+            note = skill.status
+            if skill.reason:
+                note += f": {skill.reason}"
+            if not skill.ok:
+                note += "; invalid — see the Validation section"
+            print(f"readme: {skill.name} -> {skill.readme_path} "
+                  f"({note})")
+        summary = report.summary
+        print(f"readme: {summary['skills']} skill(s), "
+              f"{summary['written']} written, "
+              f"{summary['skipped']} skipped, "
+              f"{summary['invalid']} invalid")
+    elif report.kind == "skill":
+        print(report.skills[0].markdown, end="")
+    else:
+        for skill in report.skills:
+            label = " ".join(skill.name.splitlines()) \
+                .replace("--", "- -").replace(">", "")
+            print(f"<!-- skillpack readme: {label} -->")
+            print(skill.markdown, end="")
+    summary = report.summary
+    return 1 if summary["invalid"] or summary["skipped"] else 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1417,7 +1506,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1794,6 +1883,53 @@ def build_parser() -> argparse.ArgumentParser:
     p_index.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_index.set_defaults(func=_cmd_index)
+
+    p_changelog = sub.add_parser(
+        "changelog",
+        help="render what changed between two library snapshots "
+             "(skills directory, freeze file, or lockfile on each "
+             "side) as Markdown: added, removed, changed")
+    p_changelog.add_argument(
+        "old", metavar="OLD",
+        help="older snapshot: skills directory, freeze file, or "
+             "lockfile")
+    p_changelog.add_argument(
+        "new", metavar="NEW",
+        help="newer snapshot: skills directory, freeze file, or "
+             "lockfile")
+    p_changelog.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="changelog file to write (default: print to stdout, "
+             "nothing written)")
+    p_changelog.add_argument(
+        "--title", metavar="TITLE",
+        help="changelog heading (default: Skill library changes)")
+    p_changelog.add_argument(
+        "--check", action="store_true",
+        help="exit 1 when anything changed (for CI drift gates)")
+    p_changelog.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_changelog.set_defaults(func=_cmd_changelog)
+
+    p_readme = sub.add_parser(
+        "readme",
+        help="generate a README.md for a skill folder, or for "
+             "every skill in a library directory, from its "
+             "SKILL.md frontmatter and files")
+    p_readme.add_argument(
+        "path", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders")
+    p_readme.add_argument(
+        "--write", action="store_true",
+        help="write README.md into each skill folder (default: "
+             "print to stdout, nothing written)")
+    p_readme.add_argument(
+        "--force", action="store_true",
+        help="with --write, overwrite an existing README.md")
+    p_readme.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_readme.set_defaults(func=_cmd_readme)
 
     p_remove = sub.add_parser(
         "remove",

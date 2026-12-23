@@ -29,6 +29,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SkillIndexEntry`, `DEFAULT_INDEX_TITLE`. Shell completion picks
   the command up from the parser. 15 new tests.
 
+- `skillpack changelog OLD NEW [-o FILE] [--title TITLE] [--check]
+  [--json]`: render what changed between two whole-library
+  snapshots as deterministic Markdown for release notes — skills
+  added, skills removed, and skills whose version (with
+  upgrade/downgrade direction, including version added/removed),
+  recorded source, pin state, or description changed, plus an
+  unchanged count. Each side may be a skills directory (installed
+  folders plus lockfile, so unrecorded folders and orphan lockfile
+  entries both count), a freeze file, or a lockfile, in any
+  combination: freeze before an upgrade round, then changelog the
+  freeze file against the live library. Fields a snapshot shape
+  cannot know — a freeze file records no pin state or description,
+  an unrecorded folder has no source — compare as unknown and are
+  never reported as changed, while a lockfile's omitted pin flag
+  reads as unpinned, as it does everywhere else. Skills sort by
+  name, no timestamp or local path is embedded in the Markdown,
+  and names/sources/titles are escaped against Markdown injection;
+  malformed, duplicate, or missing snapshots are clear errors.
+  Without `-o` the changelog goes to stdout and nothing is
+  written; `--json` emits `{title, old, new, summary,
+  any_changes, added, removed, changed, unchanged}`; `--check`
+  exits 1 when anything changed, for CI drift gates. Library API:
+  `build_changelog`, `render_changelog`, `write_changelog`,
+  `load_snapshot`, `ChangelogReport`, `ChangedSkill`,
+  `FieldChange`, `LibrarySnapshot`, `SnapshotEntry`,
+  `DEFAULT_CHANGELOG_TITLE`. Shell completion picks the command
+  up from the parser. 16 new tests.
+
+- `skillpack readme PATH [--write] [--force] [--json]`: generate
+  a `README.md` for one skill folder, or for every skill in a
+  library directory (subfolders containing `SKILL.md`; hidden
+  folders and non-skill folders skipped, a skill folder takes
+  precedence over library detection). Title and description come
+  from the frontmatter, with version/author/tags when declared, a
+  generic install/usage hint, and a sorted file listing with
+  sizes — caches/VCS state excluded and the generated `README.md`
+  never lists itself, so regenerating an unchanged skill is
+  byte-identical; no timestamp or local path is embedded and
+  frontmatter content is Markdown-escaped. Without `--write`
+  nothing is written (single skill to stdout, library previewed
+  under HTML-comment separators); `--write` writes each
+  `README.md`, refusing to overwrite an existing one (reported
+  skipped, the rest still processed) unless `--force`, and never
+  writes through a symlinked `README.md` or into a symlinked
+  library subfolder. An invalid skill still gets a README with a
+  Validation section listing its errors. Exit code: 0 when every
+  skill is valid and nothing was skipped, 1 when any skill is
+  invalid, any README was skipped, or PATH is not a
+  skill/library. `--json` emits `{path, kind, summary, skills}`
+  with per-skill status (`generated`/`written`/`skipped`) and
+  reason. Library API: `build_readme`, `render_skill_readme`,
+  `write_readme`, `ReadmeReport`, `SkillReadme`,
+  `README_FILENAME`. Shell completion picks the command up from
+  the parser. 25 new tests.
+
 ## [0.32.0] - 2026-12-22
 
 ### Added

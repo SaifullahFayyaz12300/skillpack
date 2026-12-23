@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -692,6 +692,70 @@ so a description cannot break the table. Without `-o` the index
 goes to stdout and nothing is written; `--json` emits
 `{directory, title, summary, skills}` instead of Markdown.
 
+### Changelog what changed between two snapshots
+
+```bash
+skillpack freeze -o before.json                 # snapshot before an upgrade round
+skillpack changelog before.json ~/.config/skills          # Markdown to stdout
+skillpack changelog before.json ~/.config/skills -o CHANGES.md
+skillpack changelog old-skills/ new-skills/ --check       # exit 1 if anything changed (CI)
+skillpack changelog before.json after.json --json         # machine-readable report
+# changelog: 1 added, 0 removed, 2 changed, 9 unchanged (freeze -> directory) -> CHANGES.md
+```
+
+`diff` compares two versions of one skill; `changelog` compares two
+whole libraries and renders the result as Markdown for release notes
+or a pull-request description: skills added, skills removed, and
+skills whose version (with upgrade/downgrade direction), recorded
+source, pin state, or description changed, plus an unchanged count.
+Each side may be a skills directory, a freeze file, or a lockfile
+(`.skillpack-lock.json`), in any combination — freeze before an
+upgrade round, then changelog the freeze file against the live
+library, or keep a freeze file in git and gate CI on `--check`.
+Fields a snapshot shape cannot know are never reported as changed: a
+freeze file records no pin state or description, and an unrecorded
+folder has no source, so those compare as unknown rather than as a
+removal. Output is deterministic — skills sorted by name, no
+timestamp and no local path in the Markdown — and names and sources
+are escaped so they cannot smuggle in Markdown of their own. Without
+`-o` the changelog goes to stdout and nothing is written; `--json`
+emits `{title, old, new, summary, any_changes, added, removed,
+changed, unchanged}`.
+
+### Generate a README for a skill or library
+
+```bash
+skillpack readme skills/my-skill               # one skill: README to stdout
+skillpack readme skills/my-skill --write       # write skills/my-skill/README.md
+skillpack readme ./skills --write              # a README in every skill folder
+skillpack readme ./skills --write --force      # overwrite existing READMEs
+skillpack readme ./skills --json               # machine-readable report
+# readme: my-skill -> skills/my-skill/README.md (written)
+# readme: 1 skill(s), 1 written, 0 skipped, 0 invalid
+```
+
+`index` renders the whole library as one table; `readme` renders the
+per-skill document a visitor to a skill folder expects: title and
+description from the `SKILL.md` frontmatter, version/author/tags when
+declared, a generic install/usage hint, and a listing of the skill's
+files with sizes. `PATH` is one skill folder (it contains `SKILL.md`)
+or a library directory whose subfolders containing `SKILL.md` are its
+skills. Output is deterministic — skills and files sorted, no
+timestamp or local path embedded, and the generated `README.md` never
+lists itself — so regenerating an unchanged skill produces the
+identical file; frontmatter content is Markdown-escaped, and caches
+are excluded from the file listing. Without `--write` nothing is
+written (a single skill prints to stdout; a library previews each
+README under an HTML-comment separator); `--write` refuses to
+overwrite an existing `README.md` — reported skipped — unless
+`--force`, and never writes through a symlinked `README.md` or into a
+symlinked library subfolder. An invalid skill still gets a README,
+with a Validation section listing its errors. Exit code is 0 when
+every skill is valid and nothing was skipped, 1 when any skill is
+invalid, any README was skipped, or `PATH` is not a skill/library;
+`--json` emits `{path, kind, summary, skills}` with each skill's
+status (`generated`/`written`/`skipped`).
+
 ### Show one installed skill
 
 ```bash
@@ -1037,7 +1101,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_skill_index, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill,
+                       build_catalog, build_changelog, build_readme, build_skill_index, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -1070,6 +1134,9 @@ dupes = find_duplicates("~/.config/skills")  # same skill twice?
 coverage = library_coverage("~/.config/skills")  # what is each skill missing?
 page = build_catalog("~/.config/skills", title="My Skills").to_html()  # shareable HTML catalog
 table = build_skill_index("~/.config/skills").to_markdown()  # README index table
+notes = build_changelog("before.json", "~/.config/skills").to_markdown()  # release notes
+readmes = write_readme("~/.config/skills")  # a README.md in every skill folder
+print(readmes.summary)  # written/skipped/invalid counts
 print(dupes.summary, dupes.groups)
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
 print(bump.old_version, "->", bump.new_version)  # frontmatter + lockfile

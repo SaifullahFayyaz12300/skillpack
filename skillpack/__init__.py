@@ -4,7 +4,7 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
-renders an HTML catalog of the library, renders a Markdown index table for a README, finds, previews, installs, updates, pins known-good versions against updates, bumps
+renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -20,6 +20,10 @@ __version__ = "0.33.0"
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
                       build_catalog, render_catalog, write_catalog)
+from .changelog import (DEFAULT_CHANGELOG_TITLE, ChangelogReport, ChangedSkill,
+                        FieldChange, LibrarySnapshot, SnapshotEntry,
+                        build_changelog, load_snapshot, render_changelog,
+                        write_changelog)
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
 from .completion import SUPPORTED_SHELLS, generate_completion
@@ -47,6 +51,8 @@ from .preview import PreviewResult, preview_install
 from .prune import (CACHE_DIRS, CACHE_FILES, CACHE_SUFFIXES, PruneItem,
                     PruneReport, prune_library)
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
+from .readme import (README_FILENAME, ReadmeReport, SkillReadme,
+                     build_readme, render_skill_readme, write_readme)
 from .related import RelatedReport, RelatedSkill, related_skills
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
@@ -70,8 +76,11 @@ __all__ = [
     "BundleSkill",
     "CatalogEntry",
     "CatalogReport",
+    "ChangedSkill",
+    "ChangelogReport",
     "COVERAGE_CHECKS",
     "DEFAULT_CATALOG_TITLE",
+    "DEFAULT_CHANGELOG_TITLE",
     "DEFAULT_INDEX_TITLE",
     "Config",
     "CoverageReport",
@@ -82,6 +91,7 @@ __all__ = [
     "DuplicateReport",
     "ExportResult",
     "FIND_SORTS",
+    "FieldChange",
     "FreezeEntry",
     "FreezeReport",
     "FileDiff",
@@ -93,6 +103,7 @@ __all__ = [
     "ImportResult",
     "LOCK_FILENAME",
     "LibraryStats",
+    "LibrarySnapshot",
     "LintIssue",
     "LintResult",
     "LockEntry",
@@ -103,6 +114,8 @@ __all__ = [
     "PreviewResult",
     "PruneItem",
     "PruneReport",
+    "README_FILENAME",
+    "ReadmeReport",
     "SUPPORTED_SHELLS",
     "RegistryEntry",
     "RelatedReport",
@@ -118,7 +131,9 @@ __all__ = [
     "SkillIndexEntry",
     "SkillIndexReport",
     "SkillInfo",
+    "SnapshotEntry",
     "SkillNode",
+    "SkillReadme",
     "SkillStats",
     "TagCount",
     "TagReport",
@@ -135,6 +150,8 @@ __all__ = [
     "bump_version",
     "audit",
     "build_catalog",
+    "build_changelog",
+    "build_readme",
     "build_skill_index",
     "build_index",
     "check_outdated",
@@ -163,6 +180,7 @@ __all__ = [
     "list_pins",
     "list_skills",
     "load_index",
+    "load_snapshot",
     "parse_github_source",
     "read_lock",
     "record_install",
@@ -172,6 +190,8 @@ __all__ = [
     "registry_path",
     "related_skills",
     "render_catalog",
+    "render_changelog",
+    "render_skill_readme",
     "render_skill_index",
     "pack_skill",
     "preview_install",
@@ -194,6 +214,8 @@ __all__ = [
     "restore_freeze",
     "verify_library",
     "write_catalog",
+    "write_changelog",
+    "write_readme",
     "write_skill_index",
     "write_freeze",
     "write_index",
