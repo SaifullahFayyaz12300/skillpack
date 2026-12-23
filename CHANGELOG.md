@@ -4,6 +4,41 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-23
+
+### Added
+
+- `skillpack fmt PATH [--check] [--diff] [--json]`: format
+  `SKILL.md` frontmatter into one canonical shape, for one skill
+  folder or every skill in a library directory. Fields are
+  reordered (`name`, `description`, `version`, `author`, `tags`,
+  then any other fields alphabetically — unknown fields are kept,
+  never dropped), block lists become flow style, quoting is
+  normalised (unquoted unless quoting keeps the value
+  unambiguous: empty, leading punctuation, `: ` or ` #` inside —
+  a description containing `: ` is quoted, which strict YAML
+  readers require — or a word another YAML reader would take for
+  a boolean/number/null/date), exactly one blank line follows the
+  frontmatter, line endings become LF, and the file ends with
+  exactly one newline. The instruction body is otherwise
+  untouched, formatting is idempotent, and an already-canonical
+  file is not rewritten. By default changed files are rewritten
+  in place; `--check` writes nothing and exits 1 when any skill
+  would change (for CI), and `--diff` implies `--check` and
+  prints a unified diff per changed skill, with the change
+  categories named (field order, spacing/quoting/list style,
+  line endings, blank line, final newline). A skill whose
+  frontmatter does not parse, contains comment lines formatting
+  would drop, holds a value no quoting style can carry, or would
+  need writing through a symlinked folder/`SKILL.md` is reported
+  as an error and left untouched, without stopping the rest; a
+  skill that merely fails validation still formats. Hidden
+  folders are skipped. `--json` emits `{path, kind, check,
+  any_changes, summary, skills}` (plus per-skill `diff` under
+  `--diff`). Library API: `format_skills`, `format_skill_text`,
+  `FormatReport`, `SkillFormat`, `FIELD_ORDER`. Shell completion
+  picks the command up from the parser. 22 new tests.
+
 ## [0.34.0] - 2026-12-23
 
 ### Added

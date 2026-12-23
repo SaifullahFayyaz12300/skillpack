@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes, freeze and
 restore a library recipe, measure library
@@ -775,6 +775,36 @@ invalid, any README was skipped, or `PATH` is not a skill/library;
 `--json` emits `{path, kind, summary, skills}` with each skill's
 status (`generated`/`written`/`skipped`).
 
+### Format SKILL.md frontmatter
+
+```bash
+skillpack fmt skills/my-skill            # rewrite in place if needed
+skillpack fmt ./skills                   # format every skill in a library
+skillpack fmt ./skills --check           # write nothing; exit 1 if any would change (CI)
+skillpack fmt ./skills --diff            # like --check, with a unified diff per skill
+skillpack fmt ./skills --json            # machine-readable report
+# fmt: my-skill: reformatted (frontmatter field order)
+# fmt: 1 skill(s), 0 unchanged, 1 changed, 1 written, 0 error(s)
+```
+
+Skills are hand-written in many editors, so a library accumulates every
+frontmatter style at once. `fmt` is the one canonical shape: fields in a
+fixed order (`name`, `description`, `version`, `author`, `tags`, then any
+other fields alphabetically — unknown fields are kept, never dropped),
+lists in flow style (`tags: [video, captions]`), scalars unquoted unless
+quoting keeps the value unambiguous (a description containing `: ` is
+quoted, which strict YAML readers require), exactly one blank line after
+the frontmatter, LF line endings, and exactly one trailing newline. The
+instruction body is otherwise untouched, formatting is idempotent, and an
+already-canonical file is not rewritten. `PATH` is one skill folder or a
+library directory, as with `readme`. A skill whose frontmatter does not
+parse, contains comment lines formatting would drop, or would need
+writing through a symlink is reported as an error and left untouched,
+without stopping the rest; a skill that merely fails validation still
+formats. Exit code: 0 when every skill is canonical or was written, 1 on
+any error, or under `--check`/`--diff` when anything would change;
+`--json` emits `{path, kind, check, any_changes, summary, skills}`.
+
 ### Show one installed skill
 
 ```bash
@@ -1120,7 +1150,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_changelog, build_readme, build_skill_index, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_catalog, build_changelog, build_readme, build_skill_index, format_skills, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library)
 
@@ -1155,6 +1185,8 @@ page = build_catalog("~/.config/skills", title="My Skills").to_html()  # shareab
 table = build_skill_index("~/.config/skills").to_markdown()  # README index table
 notes = build_changelog("before.json", "~/.config/skills").to_markdown()  # release notes
 readmes = write_readme("~/.config/skills")  # a README.md in every skill folder
+formatted = format_skills("~/.config/skills", write=False)  # frontmatter canonical?
+print(formatted.any_changes, formatted.summary)
 print(readmes.summary)  # written/skipped/invalid counts
 print(dupes.summary, dupes.groups)
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")

@@ -20,6 +20,7 @@ from .coverage import library_coverage
 from .diff import diff_skills
 from .doctor import doctor
 from .duplicates import DEFAULT_THRESHOLD, find_duplicates
+from .fmt import format_skills
 from .freeze import freeze_library, restore_freeze, write_freeze
 from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
@@ -883,6 +884,55 @@ def _cmd_readme(args: argparse.Namespace) -> int:
     return 1 if summary["invalid"] or summary["skipped"] else 0
 
 
+def _cmd_fmt(args: argparse.Namespace) -> int:
+    """Format SKILL.md frontmatter into the canonical shape.
+
+    PATH is one skill folder or a library directory. Fields are
+    reordered (name, description, version, author, tags, then the
+    rest alphabetically), lists become flow style, quoting is
+    normalised, exactly one blank line follows the frontmatter,
+    line endings become LF, and the file ends with one newline;
+    the instruction body is otherwise untouched. By default
+    changed files are rewritten in place (already-canonical files
+    are not touched). --check writes nothing and exits 1 when any
+    skill would change, for CI; --diff implies --check and prints
+    a unified diff per changed skill. Skills whose frontmatter
+    does not parse, contains comments formatting would drop, or
+    would need writing through a symlink are reported as errors
+    and left untouched, without stopping the rest. --json emits
+    {path, kind, check, any_changes, summary, skills}. Exit code:
+    0 when every skill is canonical or was written, 1 on any
+    error, or under --check/--diff when anything would change.
+    """
+    report = format_skills(args.path,
+                           write=not (args.check or args.diff))
+    if args.json:
+        print(json.dumps(report.to_dict(include_diff=args.diff),
+                         indent=2))
+    else:
+        for skill in report.skills:
+            if skill.status == "error":
+                print(f"fmt: {skill.name}: error: {skill.error}")
+            elif skill.changed:
+                verb = ("would reformat" if report.check
+                        else "reformatted")
+                print(f"fmt: {skill.name}: {verb} "
+                      f"({'; '.join(skill.changes)})")
+                if args.diff:
+                    print(skill.diff, end="")
+            else:
+                print(f"fmt: {skill.name}: already canonical")
+        summary = report.summary
+        print(f"fmt: {summary['skills']} skill(s), "
+              f"{summary['unchanged']} unchanged, "
+              f"{summary['changed']} changed, "
+              f"{summary['written']} written, "
+              f"{summary['errors']} error(s)")
+    if report.summary["errors"]:
+        return 1
+    return 1 if report.check and report.any_changes else 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1541,7 +1591,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -1965,6 +2015,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_readme.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_readme.set_defaults(func=_cmd_readme)
+
+    p_fmt = sub.add_parser(
+        "fmt",
+        help="format SKILL.md frontmatter into the canonical "
+             "shape for a skill folder or a library directory")
+    p_fmt.add_argument(
+        "path", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders")
+    p_fmt.add_argument(
+        "--check", action="store_true",
+        help="write nothing; exit 1 if any skill would change")
+    p_fmt.add_argument(
+        "--diff", action="store_true",
+        help="like --check, and print a unified diff per "
+             "changed skill")
+    p_fmt.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_fmt.set_defaults(func=_cmd_fmt)
 
     p_remove = sub.add_parser(
         "remove",

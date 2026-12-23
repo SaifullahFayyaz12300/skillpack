@@ -4,7 +4,7 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
-renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -15,7 +15,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.34.0"
+__version__ = "0.35.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -34,6 +34,7 @@ from .coverage import CoverageReport, SkillCoverage, library_coverage
 from .diff import DiffResult, FileDiff, FrontmatterChange, diff_skills
 from .doctor import DoctorIssue, DoctorReport, doctor
 from .duplicates import DuplicatePair, DuplicateReport, find_duplicates
+from .fmt import FIELD_ORDER, FormatReport, SkillFormat, format_skill_text, format_skills
 from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
 from .frontmatter import FrontmatterError, parse_frontmatter, text_field
@@ -90,6 +91,8 @@ __all__ = [
     "DuplicatePair",
     "DuplicateReport",
     "ExportResult",
+    "FIELD_ORDER",
+    "FormatReport",
     "FIND_SORTS",
     "FieldChange",
     "FreezeEntry",
@@ -127,6 +130,7 @@ __all__ = [
     "SkillAudit",
     "SkillCoverage",
     "SkillDetail",
+    "SkillFormat",
     "SkillFile",
     "SkillIndexEntry",
     "SkillIndexReport",
@@ -209,6 +213,8 @@ __all__ = [
     "unpin_skills",
     "update_skills",
     "validate_skill",
+    "format_skill_text",
+    "format_skills",
     "freeze_library",
     "read_freeze",
     "restore_freeze",
