@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skill-pack"
-version = "0.35.0"
+version = "0.36.0"
 description = "Package, validate, find, install, audit, and share reusable skills for AI assistants"
 readme = "README.md"
 license = "MIT"

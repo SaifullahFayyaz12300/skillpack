@@ -2,7 +2,8 @@
 
 Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
-skills, verify installed files against their install hashes, freeze and
+skills, verify installed files against their install hashes and
+packed archives and bundles before installing them, freeze and
 restore a library recipe, measure library
 stats, rename, remove, prune junk from the library, doctor, audit, graph how skills
 reference each other, pack, inspect, diff, export,
@@ -479,7 +480,7 @@ exist or an item cannot be deleted, 2 when DIR and `--target` name
 different directories. `--json` emits `{target, dry_run, count,
 total_bytes, summary, items}`.
 
-### Verify installed files have not drifted
+### Verify installed files have not drifted — and check archives before installing
 
 ```bash
 skillpack verify                  # configured skills directory
@@ -491,6 +492,14 @@ skillpack verify --target ./skills --json
 #               added:   notes.txt
 #               reinstall to restore: skillpack update video-captions --force
 # summary: 2 skill(s) checked, 1 ok, 1 modified, 0 missing, 0 no-baseline, 0 unrecorded
+
+skillpack verify credit-saver.skillpack.zip   # a packed skill, before installing
+skillpack verify library-bundle.zip           # a whole-library bundle
+skillpack verify ./skills/credit-saver ./skills   # a skill folder, a library
+skillpack verify credit-saver.skillpack.zip --strict --json
+# OK    credit-saver.skillpack.zip (archive credit-saver v1.2.0, 3 file(s))
+#       sha256: 9f2c…
+# summary: 1 path(s) checked, 1 ok, 0 with warnings, 0 with problems
 ```
 
 `outdated` asks whether something newer exists; `verify` asks whether
@@ -503,8 +512,35 @@ extra file dropped into the folder. Caches (`__pycache__`, `.pyc`,
 for the rewritten name. Other statuses: `MISSING` (lockfile entry,
 folder gone), `NO-BASELINE` (installed before hashes were recorded —
 reinstall or `update --force` once to record one), and `UNRECORDED`
-(folder with no lockfile entry). Read-only; exit code is `1` when any
-skill is modified or missing, so it gates CI or a startup check.
+(folder with no lockfile entry).
+
+Pass paths instead of (or mixed with) bare names and `verify` checks
+what you were sent before anything is installed. A `.skillpack.zip`
+archive is read back member by member: CRC corruption, unsafe paths
+(absolute, drive-letter, backslash, `..`), duplicate entries, and
+symlinks are problems, and the archive must hold exactly one skill
+folder whose `SKILL.md` parses and whose declared name matches the
+folder. A single-skill archive carries no recorded hashes, so its
+SHA-256 is printed for comparison against the sender's. A bundle
+(`export` output) gets all of that plus manifest agreement: the
+manifest must match the folders inside exactly, each skill's
+name/version must match it, the bundled lockfile must be present
+exactly when the manifest says so, and where that lockfile recorded
+file hashes the archived files must still match them, with
+changed/added/removed files named. A skill folder path is validated
+and compared against the lockfile entry in its parent directory; a
+library directory path runs the whole-library check. One bad path
+never stops the rest of the batch, and duplicates are checked once.
+Read-only throughout; exit code is `0` when everything checks out,
+`1` when any problem is found (drift, missing, corrupt or unsafe
+archive, manifest disagreement), and `2` for a contradictory
+invocation (`--target` with no bare name for it to apply to).
+Warnings — unrecorded or no-baseline skills, cache junk inside an
+archive — are reported but fail only under `--strict`, in both the
+name and path forms. `--json` emits `{strict, ok, summary, results}`
+for paths (each result: path, kind, status, name, version, sha256,
+file count, problems, warnings, per-skill entries) and the original
+`{directory, entries, summary}` plus `strict`/`ok` for names.
 
 ### Freeze a library recipe, restore it anywhere
 
@@ -1152,7 +1188,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        pin_skill, pinned_names, read_lock, record_install,
                        build_catalog, build_changelog, build_readme, build_skill_index, format_skills, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
-                       skill_graph, validate_skill, verify_library)
+                       skill_graph, validate_skill, verify_library, verify_paths)
 
 init_skill("skills/my-skill")
 result = validate_skill("skills/my-skill")
@@ -1175,6 +1211,8 @@ gate = audit("~/.config/skills")  # validate + doctor + lint, one grade
 print(gate.grade, gate.healthy(strict=True))
 integrity = verify_library("~/.config/skills")  # files still as installed?
 print(integrity.any_modified, integrity.summary)
+sent = verify_paths(["credit-saver.skillpack.zip", "bundle.zip"], strict=True)
+print(sent.ok, sent.summary)  # archives sound before installing?
 web = skill_graph("~/.config/skills")  # how the skills reference each other
 print(web.summary, [hub.name for hub in web.hubs], web.cycles)
 near = related_skills("~/.config/skills", "demo")  # what goes with demo?

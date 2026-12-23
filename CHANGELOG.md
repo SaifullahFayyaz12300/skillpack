@@ -4,6 +4,40 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-23
+
+### Added
+
+- `skillpack verify PATH... [--json] [--strict]`: path form of
+  `verify`, checking what you were sent before installing it,
+  alongside the original `verify [NAME...] [--target DIR]` library
+  form (unchanged output; bare names may also be mixed with paths,
+  looked up in `--target`). A `.skillpack.zip` archive is read back
+  member by member — CRC corruption, unsafe paths (absolute,
+  drive-letter, backslash, `..`), duplicate entries, and
+  symlinks/non-regular files are problems, and the archive must
+  hold exactly one skill folder whose `SKILL.md` parses, declares
+  a description, and whose name matches the folder; its SHA-256 is
+  reported for out-of-band comparison (a single-skill archive
+  carries no recorded hashes). A bundle archive (`export` output)
+  additionally requires manifest/folder agreement, per-skill
+  name/version agreement with the manifest, lockfile presence
+  exactly as the manifest states, and — where the bundled lockfile
+  recorded file hashes — archived files matching them, with
+  changed/added/removed named per skill. A skill folder path is
+  validated and compared against its parent lockfile entry; a
+  library directory path runs the whole-library check. Each path
+  reports ok/warning/problem with problems and warnings listed;
+  one bad path never stops the batch and duplicates are checked
+  once. Exit codes: 0 ok, 1 problems, 2 usage (`--target` with no
+  bare name). New `--strict` (both forms) promotes warnings —
+  unrecorded/no-baseline skills, cache junk inside an archive —
+  to failures. `--json` emits `{strict, ok, summary, results}` for
+  paths; the name form keeps `{directory, entries, summary}` plus
+  `strict`/`ok`. Library API: `verify_paths`, `VerifyPathResult`,
+  `VerifyPathsReport`. Shell completion picks `--strict` up from
+  the parser. 23 new tests.
+
 ## [0.35.0] - 2026-12-23
 
 ### Added

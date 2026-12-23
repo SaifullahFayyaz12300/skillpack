@@ -41,7 +41,7 @@ from .stats import library_stats
 from .tags import library_tags
 from .update import install_from_source, update_skills
 from .validate import validate_skill
-from .verify import verify_library
+from .verify import is_bare_name, verify_library, verify_paths
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
@@ -580,18 +580,85 @@ def _cmd_bump(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
-    """Verify installed files against their recorded install hashes.
+    """Verify skills, archives, bundles, or a whole library.
 
-    Exit code is 1 when any skill is modified or missing (so CI and
-    startup checks can gate on drift) and 0 otherwise — no-baseline
-    and unrecorded skills are reported but do not fail the check,
-    because there is nothing recorded to disagree with.
+    With no arguments, or only bare skill names, this is the
+    original library check against the hashes recorded at install
+    time (--target picks the library). As soon as an argument is a
+    path that exists, or looks like one, every argument is checked
+    as a path instead: a .skillpack.zip archive or bundle (CRC,
+    unsafe/duplicate/symlink entries, manifest and recorded-hash
+    agreement), a skill folder (against its parent lockfile), a
+    library directory, or a bare name in --target mixed in.
+    Read-only throughout.
+
+    Exit code is 0 when everything checks out, 1 when any problem
+    is found (drift, missing, corrupt or unsafe archive, manifest
+    disagreement), and 2 for a contradictory invocation (--target
+    with no bare name for it to apply to). Warnings — unrecorded or
+    no-baseline skills, cache junk inside an archive — are reported
+    but fail only under --strict.
     """
+    paths = list(args.paths)
+    legacy = not paths or all(
+        is_bare_name(value)
+        and not Path(value).expanduser().exists()
+        and not Path(value).expanduser().is_symlink()
+        for value in paths)
+    if not legacy:
+        if args.target and not any(is_bare_name(v) for v in paths):
+            print("error: --target only applies to bare skill names; "
+                  "with explicit paths it has nothing to apply to",
+                  file=sys.stderr)
+            return 2
+        report = verify_paths(paths, target=args.target,
+                              strict=args.strict)
+        if args.json:
+            print(json.dumps(report.to_dict(), indent=2))
+            return 0 if report.ok else 1
+        labels = {"ok": "OK", "warning": "WARN", "problem": "FAIL"}
+        entry_labels = {"ok": "OK", "modified": "MODIFIED",
+                        "missing": "MISSING",
+                        "no-baseline": "NO-BASELINE",
+                        "unrecorded": "UNRECORDED"}
+        for result in report.results:
+            identity = result.kind
+            if result.name and result.kind in {"archive", "bundle",
+                                               "skill"}:
+                identity += f" {result.name}"
+            if result.version:
+                identity += f" v{result.version}"
+            if result.file_count is not None:
+                identity += f", {result.file_count} file(s)"
+            print(f"{labels[result.status]:<5} {result.path} "
+                  f"({identity})")
+            if result.sha256:
+                print(f"      sha256: {result.sha256}")
+            for entry in result.entries:
+                if entry.status != "ok":
+                    print(f"      {entry_labels[entry.status]:<12}  "
+                          f"{entry.name}")
+            for problem in result.problems:
+                print(f"      problem: {problem}")
+            for warning in result.warnings:
+                print(f"      warning: {warning}")
+        summary = report.summary
+        strict_note = " (strict: warnings fail)" if args.strict else ""
+        print(f"summary: {summary['total']} path(s) checked, "
+              f"{summary['ok']} ok, {summary['warning']} with "
+              f"warnings, {summary['problem']} with "
+              f"problems{strict_note}")
+        return 0 if report.ok else 1
     directory = args.target or str(default_skills_dir())
-    report = verify_library(directory, names=args.names or None)
-    failed = report.any_modified or report.any_missing
+    report = verify_library(directory, names=paths or None)
+    failed = report.any_modified or report.any_missing or (
+        args.strict and any(e.status in {"no-baseline", "unrecorded"}
+                            for e in report.entries))
     if args.json:
-        print(json.dumps(report.to_dict(), indent=2))
+        payload = report.to_dict()
+        payload["strict"] = bool(args.strict)
+        payload["ok"] = not failed
+        print(json.dumps(payload, indent=2))
         return 1 if failed else 0
     if not report.entries:
         print(f"no skills found in {directory}")
@@ -1752,15 +1819,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify = sub.add_parser(
         "verify",
         help="verify installed files against the hashes recorded at "
-             "install time, naming anything that drifted")
+             "install time, or check .skillpack.zip archives, "
+             "bundles, skill folders, and library directories by "
+             "path before installing them")
     p_verify.add_argument(
-        "names", nargs="*", metavar="NAME",
-        help="skills to verify (default: every recorded and "
-             "installed skill)")
+        "paths", nargs="*", metavar="PATH_OR_NAME",
+        help="skill name(s) in the target library (the original "
+             "form), or path(s): .skillpack.zip archive, bundle, "
+             "skill folder, or library directory; bare names may "
+             "be mixed with paths (default: every recorded and "
+             "installed skill in the target library)")
     p_verify.add_argument(
         "--target", metavar="DIR",
-        help="skills directory to verify (default: configured "
-             "skills directory, see `skillpack config`)")
+        help="skills directory bare names are looked up in "
+             "(default: configured skills directory, see "
+             "`skillpack config`); with explicit paths only, "
+             "--target is a usage error")
+    p_verify.add_argument(
+        "--strict", action="store_true",
+        help="warnings (unrecorded/no-baseline skills, cache junk "
+             "inside an archive) also fail the check")
     p_verify.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_verify.set_defaults(func=_cmd_verify)

@@ -8,14 +8,15 @@ renders an HTML catalog of the library, renders a Markdown index table for a REA
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
-installed files against their install hashes, freezes and
+installed files against their install hashes and packed archives
+and bundles before they are installed, freezes and
 restores a library recipe, graphs references
 between, and searches these folders (installed skills plus a
 local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.35.0"
+__version__ = "0.36.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -61,7 +62,8 @@ from .stats import LibraryStats, SkillStats, library_stats
 from .tags import TagCount, TagReport, library_tags
 from .update import UpdateReport, UpdateResult, update_skills
 from .validate import ValidationResult, validate_skill
-from .verify import VerifyEntry, VerifyReport, verify_library
+from .verify import (VerifyEntry, VerifyPathResult, VerifyPathsReport,
+                     VerifyReport, verify_library, verify_paths)
 
 
 __all__ = [
@@ -146,6 +148,8 @@ __all__ = [
     "SkillpackError",
     "ValidationResult",
     "VerifyEntry",
+    "VerifyPathResult",
+    "VerifyPathsReport",
     "VerifyReport",
     "__version__",
     "archive_sha256",
@@ -219,6 +223,7 @@ __all__ = [
     "read_freeze",
     "restore_freeze",
     "verify_library",
+    "verify_paths",
     "write_catalog",
     "write_changelog",
     "write_readme",
