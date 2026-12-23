@@ -307,7 +307,7 @@ def test_report_summary_and_dict(tmp_path):
         "name": "demo", "installed_version": "1.0.0",
         "available_version": "2.0.0", "status": "outdated",
         "source": str(source), "checked_via": "source", "detail": "",
-        "pinned": False,
+        "pinned": False, "pinned_version": None,
     }
 
 

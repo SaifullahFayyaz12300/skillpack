@@ -1,7 +1,8 @@
 """Pin installed skills to a known-good version.
 
 ``skillpack pin NAME...`` marks a recorded install as pinned in the
-lockfile; ``skillpack update`` then skips it (status ``pinned``)
+lockfile, recording the version pinned at (``pinned_version``) and
+when (``pinned_at``); ``skillpack update`` then skips it (status ``pinned``)
 instead of re-installing from its source, so a bulk update can never
 move a skill you have deliberately frozen. ``--force`` on update is
 the explicit override (and the pin itself is kept, so the next plain
@@ -20,16 +21,23 @@ by ``update``.
 Pin and unpin are idempotent: pinning an already-pinned skill (or
 unpinning one that is not pinned) succeeds and reports that nothing
 changed, rather than failing a batch over a state that is already
-what was asked for.
+what was asked for. The one exception is drift: if a forced update,
+reinstall, or bump moved the installed version away from the pinned
+version, pinning again re-pins at the version now installed (the
+deliberate "this new version is the known-good one now"), reported
+as a change. A legacy pin with no recorded ``pinned_version`` holds
+the recorded install version.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .core import DEFAULT_SKILLS_DIR, SkillpackError
 from .lockfile import _write_lock, read_lock
+from .validate import validate_skill
 
 
 @dataclass
@@ -51,6 +59,18 @@ class PinResult:
     source: str | None = None
     detail: str = ""
     error: str | None = None
+    # Version the pin holds after the call (the effective pinned
+    # version, so a legacy flag-only pin reports its recorded
+    # version); None when not pinned after the call.
+    pinned_version: str | None = None
+    pinned_at: str | None = None
+
+    @property
+    def drifted(self) -> bool:
+        """Pinned, but the installed version moved off the pin."""
+        return bool(self.pinned and self.pinned_version
+                    and self.version
+                    and self.pinned_version != self.version)
 
     @property
     def ok(self) -> bool:
@@ -67,6 +87,9 @@ class PinResult:
             "source": self.source,
             "detail": self.detail,
             "error": self.error,
+            "pinned_version": self.pinned_version,
+            "pinned_at": self.pinned_at,
+            "drifted": self.drifted,
         }
 
 
@@ -130,12 +153,14 @@ def _set_pin(name: str, target: str | Path, pinned: bool) -> PinResult:
         raise SkillpackError(
             f"{name!r} is not installed in {root} "
             f"(recorded: {known})")
-    if entry.pinned == pinned:
+    if entry.pinned == pinned and not (pinned and entry.pin_drifted):
         return PinResult(
             name=name,
             status="already-pinned" if pinned else "not-pinned",
             pinned=pinned, changed=False,
             version=entry.version, source=entry.source,
+            pinned_version=entry.effective_pinned_version,
+            pinned_at=entry.pinned_at if pinned else None,
             detail=("already pinned; nothing changed" if pinned
                     else "not pinned; nothing changed"))
     if pinned and not folder.is_dir():
@@ -143,24 +168,53 @@ def _set_pin(name: str, target: str | Path, pinned: bool) -> PinResult:
             f"{name!r} is recorded in the lockfile but its folder is "
             f"gone from {root} — run `skillpack update {name}` to "
             "reinstall it first, then pin the version you have")
-    entry.pinned = pinned
+    was_pinned_version = entry.effective_pinned_version
+    if pinned:
+        # Pin the version actually installed: the recorded version,
+        # falling back to the folder's declared version for entries
+        # recorded without one.
+        current = entry.version or validate_skill(folder).version
+        entry.pinned = True
+        entry.pinned_version = current
+        entry.pinned_at = datetime.now(
+            timezone.utc).isoformat(timespec="seconds")
+        _write_lock(root, entries)
+        if was_pinned_version and was_pinned_version != current:
+            detail = (f"re-pinned at v{current} (was pinned at "
+                      f"v{was_pinned_version}); update will skip it "
+                      "(--force overrides; "
+                      f"`skillpack unpin {name}` removes the pin)")
+        else:
+            detail = ("update will skip it (--force overrides; "
+                      f"`skillpack unpin {name}` removes the pin)")
+        return PinResult(
+            name=name, status="pinned", pinned=True, changed=True,
+            version=entry.version, source=entry.source,
+            pinned_version=entry.pinned_version,
+            pinned_at=entry.pinned_at, detail=detail)
+    entry.pinned = False
+    entry.pinned_version = None
+    entry.pinned_at = None
     _write_lock(root, entries)
+    detail = "update will refresh it again"
+    if was_pinned_version:
+        detail = (f"was pinned at v{was_pinned_version}; "
+                  "update will refresh it again")
     return PinResult(
-        name=name,
-        status="pinned" if pinned else "unpinned",
-        pinned=pinned, changed=True,
-        version=entry.version, source=entry.source,
-        detail=("update will skip it (--force overrides; "
-                f"`skillpack unpin {name}` removes the pin)"
-                if pinned else "update will refresh it again"))
+        name=name, status="unpinned", pinned=False, changed=True,
+        version=entry.version, source=entry.source, detail=detail)
 
 
 def pin_skill(name: str,
               target: str | Path = DEFAULT_SKILLS_DIR) -> PinResult:
     """Pin the recorded install *name* in *target* against updates.
 
+    Records the pinned version and time in the lockfile entry.
     Idempotent: an already-pinned skill reports ``already-pinned``
-    with ``changed`` False. Raises :class:`SkillpackError` when the
+    with ``changed`` False — unless the installed version drifted
+    off the pin (forced update / reinstall / bump), in which case
+    pinning again re-pins at the installed version. Raises
+    :class:`SkillpackError` when the
     skill is not installed, is installed but unrecorded (no lockfile
     entry to hold the pin), or is recorded but its folder is gone.
     """
@@ -207,12 +261,30 @@ def unpin_skills(names,
 
 
 def list_pins(target: str | Path = DEFAULT_SKILLS_DIR) -> list[PinResult]:
-    """Every pinned skill in *target*, sorted by name."""
+    """Every pinned skill in *target*, sorted by name.
+
+    ``pinned_version`` is the effective version held (a legacy
+    flag-only pin reports its recorded version); a result whose
+    installed ``version`` differs is ``drifted`` and says so in
+    ``detail``.
+    """
     entries = read_lock(target)
-    return [PinResult(name=entry.name, status="pinned", pinned=True,
-                      version=entry.version, source=entry.source)
-            for entry in sorted(entries.values(), key=lambda e: e.name)
-            if entry.pinned]
+    pins = []
+    for entry in sorted(entries.values(), key=lambda e: e.name):
+        if not entry.pinned:
+            continue
+        detail = ""
+        if entry.pin_drifted:
+            detail = (f"installed v{entry.version} has drifted from "
+                      f"the pin at v{entry.effective_pinned_version}; "
+                      f"`skillpack pin {entry.name}` re-pins at "
+                      f"v{entry.version}")
+        pins.append(PinResult(
+            name=entry.name, status="pinned", pinned=True,
+            version=entry.version, source=entry.source, detail=detail,
+            pinned_version=entry.effective_pinned_version,
+            pinned_at=entry.pinned_at))
+    return pins
 
 
 def pinned_names(target: str | Path = DEFAULT_SKILLS_DIR) -> list[str]:

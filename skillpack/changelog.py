@@ -280,7 +280,8 @@ def _snapshot_from_file(path: Path) -> LibrarySnapshot:
     entries: dict[str, SnapshotEntry] = {}
     saw_lock_fields = path.name == LOCK_FILENAME or any(
         isinstance(item, dict)
-        and any(key in item for key in ("installed_at", "files", "pinned"))
+        and any(key in item for key in ("installed_at", "files", "pinned",
+                                        "pinned_version", "pinned_at"))
         for item in data["skills"])
     for item in data["skills"]:
         if not isinstance(item, dict) \

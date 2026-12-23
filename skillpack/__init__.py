@@ -15,7 +15,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.33.0"
+__version__ = "0.34.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,

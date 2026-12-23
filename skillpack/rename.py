@@ -196,7 +196,9 @@ def rename_skill(
         lock_entry=(LockEntry(name=new_name, source=entry.source,
                               version=entry.version,
                               installed_at=entry.installed_at,
-                              pinned=entry.pinned)
+                              pinned=entry.pinned,
+                              pinned_version=entry.pinned_version,
+                              pinned_at=entry.pinned_at)
                     if entry else None),
     )
     if dry_run:

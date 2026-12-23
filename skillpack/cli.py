@@ -91,12 +91,26 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
+    """List skills in a directory, with recorded source/pin state.
+
+    A pinned skill (`skillpack pin`) is marked `[pinned vX]` in
+    text output (`[pinned vX, installed vY]` when the installed
+    version drifted off the pin) and carries `pinned` /
+    `pinned_version` in `--json`, alongside the recorded `source`.
+    Unrecorded folders report `pinned: false`.
+    """
     args.directory = args.directory or str(default_skills_dir())
     skills = list_skills(args.directory)
+    lock = read_lock(args.directory)
+
+    def entry_for(skill):
+        return lock.get(skill.name) or lock.get(skill.path.name)
+
     if args.json:
-        lock = read_lock(args.directory)
-        print(json.dumps([
-            {
+        rows = []
+        for skill in skills:
+            entry = entry_for(skill)
+            rows.append({
                 "name": skill.name,
                 "path": str(skill.path),
                 "ok": skill.result.ok,
@@ -104,25 +118,35 @@ def _cmd_list(args: argparse.Namespace) -> int:
                 "version": skill.result.version,
                 "author": skill.result.author,
                 "tags": skill.tags,
-                "source": lock[skill.name].source if skill.name in lock else None,
+                "source": entry.source if entry else None,
+                "pinned": bool(entry and entry.pinned),
+                "pinned_version": (entry.effective_pinned_version
+                                   if entry else None),
                 "errors": skill.result.errors,
                 "warnings": skill.result.warnings,
-            }
-            for skill in skills
-        ], indent=2))
+            })
+        print(json.dumps(rows, indent=2))
         return 0
     if not skills:
         print(f"no skills found in {args.directory}")
         return 0
     for skill in skills:
+        entry = entry_for(skill)
+        marker = ""
+        if entry is not None and entry.pinned:
+            held = entry.effective_pinned_version
+            marker = f" [pinned v{held}]" if held else " [pinned]"
+            if entry.pin_drifted:
+                marker = (f" [pinned v{held}, "
+                          f"installed v{entry.version}]")
         if skill.result.ok:
             line = f"{skill.name} — {skill.description}"
             if skill.tags:
                 line += f" (tags: {', '.join(skill.tags)})"
-            print(line)
+            print(line + marker)
         else:
             problems = "; ".join(skill.result.errors)
-            print(f"{skill.path.name} — INVALID: {problems}")
+            print(f"{skill.path.name} — INVALID: {problems}{marker}")
     return 0
 
 
@@ -457,9 +481,11 @@ def _cmd_pin(args: argparse.Namespace) -> int:
             print(f"no pinned skills in {target}")
             return 0
         for pin in pins:
-            version = f" v{pin.version}" if pin.version else ""
+            held = pin.pinned_version or pin.version
+            version = f" v{held}" if held else ""
             source = f" (from {pin.source})" if pin.source else ""
-            print(f"pinned: {pin.name}{version}{source}")
+            detail = f" — {pin.detail}" if pin.detail else ""
+            print(f"pinned: {pin.name}{version}{source}{detail}")
         print(f"summary: {len(pins)} pinned skill(s)")
         return 0
     return _run_pin_batch(pin_skills(args.names, target), args.json)
@@ -1093,9 +1119,18 @@ def _cmd_show(args: argparse.Namespace) -> int:
             suffix += f" at {detail.installed_at}"
         print(f"  source: {detail.source}{suffix})")
         if detail.pinned:
-            print("  pinned: yes — update skips it "
+            held = (f" at v{detail.pinned_version}"
+                    if detail.pinned_version else "")
+            since = f" since {detail.pinned_at}" if detail.pinned_at else ""
+            print(f"  pinned: yes{held}{since} — update skips it "
                   f"(`skillpack unpin {detail.name}` to let it move, "
                   "or update --force)")
+            if detail.pin_drifted:
+                print(f"  pin drift: installed "
+                      f"v{detail.installed_version} has moved off the "
+                      f"pin at v{detail.pinned_version} "
+                      f"(`skillpack pin {detail.name}` re-pins at "
+                      f"v{detail.installed_version})")
     else:
         print("  source: unrecorded (no lockfile entry — "
               "reinstall to record it)")

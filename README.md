@@ -176,9 +176,16 @@ skillpack list skills/
 # my-skill — What the skill does and when to use it.
 # broken-one — INVALID: name 'other' does not match folder name 'broken-one'
 # credit-saver — Spend fewer credits. (tags: video, budget)
-skillpack list skills/ --json   # machine-readable, incl. recorded source and tags
+skillpack list skills/ --json   # machine-readable, incl. recorded source, pin state, and tags
 skillpack list                  # configured skills directory (see config)
+# held-skill — A known-good skill. [pinned v1.2.0]
 ```
+
+A skill pinned against updates (see `pin` below) is marked
+`[pinned vX]` — `[pinned vX, installed vY]` when a forced update,
+reinstall, or bump moved the installed version off the pin — and
+carries `pinned` / `pinned_version` in `--json` next to the recorded
+`source`.
 
 ### Find skills on GitHub
 
@@ -317,7 +324,7 @@ reason a real update always fetches a GitHub source instead of trusting
 a matching registry entry, which can lag the repository). `--json` emits
 `{target, dry_run, force, count, summary, results}`, each result carrying
 `name`, `status` (`updated`, `up-to-date`, `would-update`, `would-check`,
-`pinned`, `skipped-no-source`, `failed`), `ok`, `pinned`, `source`, `previous_version`,
+`pinned`, `skipped-no-source`, `failed`), `ok`, `pinned`, `pinned_version`, `source`, `previous_version`,
 `version`, `available_version`, `checked_via`, `destination`, `detail`,
 and `error`.
 
@@ -348,7 +355,8 @@ statuses: `AHEAD` (installed is newer than anything known),
 `MISSING` (lockfile entry whose folder is gone), and `UNRECORDED`
 (folder with no lockfile entry and no registry comparison possible;
 reinstall once to record it). A pinned skill (see below) keeps its
-status, is marked `[pinned]` (`"pinned": true` in JSON), and does
+status, is marked `[pinned]` (`"pinned": true` and the
+`pinned_version` it holds in JSON), and does
 not fail the check on its own: exit code is `1` when any *unpinned*
 skill is outdated and `0` otherwise — `UNKNOWN`/`MISSING` are
 reported but do not fail the check either — so it drops into CI or
@@ -367,23 +375,34 @@ skillpack unpin credit-saver            # let update move it again
 ```
 
 When a skill version is known-good — the prompts behave, the output
-is right — `pin` records that hold in the lockfile, and `update`
-skips the skill (status `pinned`, in dry runs too) whatever its
-source now holds, so a bulk update can never move it by accident.
-`skillpack update credit-saver --force` is the deliberate override:
-it updates and *keeps* the pin, so the next plain update skips it
-again; `unpin` removes the hold for good. `outdated` still reports a
-pinned skill with a newer version waiting, marked `[pinned]`, but
-does not fail (exit `1`) for it alone — a pin is a decision, not an
-action item. Only recorded installs can be pinned, since the pin
-lives in the lockfile entry: a folder installed by hand must be
-reinstalled once to record its source first. Pinning and unpinning
-are idempotent (already-pinned / not-pinned is a reported no-op),
-several names pin in one batch with every name attempted, and the
-exit code is `1` if any name could not be pinned. The pin survives
-reinstalls, forced updates, renames, and export/import bundles;
-`show` reports it. `--json` emits the per-skill report (or, for
-`--list`, `{target, count, pinned}`).
+is right — `pin` records that hold in the lockfile, together with
+the version pinned at (`pinned_version`) and when (`pinned_at`),
+and `update` skips the skill (status `pinned`, in dry runs too)
+whatever its source now holds, so a bulk update can never move it
+by accident. `skillpack update credit-saver --force` is the
+deliberate override: it updates and *keeps* the pin — at its
+original version, so the move shows up as pin drift in `list`
+(`[pinned v1.2.0, installed v1.3.0]`), `show`, `pin --list`, and
+the next `update` report rather than silently redefining what was
+pinned. Running `skillpack pin credit-saver` again then re-pins at
+the version now installed ("this new one is known-good now");
+`unpin` removes the hold and its recorded version for good.
+`outdated` still reports a pinned skill with a newer version
+waiting, marked `[pinned]`, but does not fail (exit `1`) for it
+alone — a pin is a decision, not an action item. Only recorded
+installs can be pinned, since the pin lives in the lockfile entry:
+a folder installed by hand must be reinstalled once to record its
+source first. Pinning and unpinning are idempotent (already-pinned
+/ not-pinned is a reported no-op, re-pinning a drifted skill the
+one reported change), several names pin in one batch with every
+name attempted, and the exit code is `1` if any name could not be
+pinned. The pin and its pinned version survive reinstalls, forced
+updates, bumps, renames, and export/import bundles; `list` and
+`show` report them. Lockfiles written before `pinned_version`
+existed carry only the flag and read as pinned at the recorded
+version. `--json` emits the per-skill report, each result carrying
+`pinned_version`, `pinned_at`, and `drifted` (or, for `--list`,
+`{target, count, pinned}`).
 
 ### Bump a skill's version
 

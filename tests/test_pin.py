@@ -313,3 +313,246 @@ def test_show_mentions_pinned(tmp_path, capsys):
     capsys.readouterr()
     assert main(["show", "alpha", "--target", str(target)]) == 0
     assert "pinned: yes" in capsys.readouterr().out
+
+
+# --- pinned version / time, drift, and list surfacing (0.34.0) ---
+
+def test_pin_records_pinned_version_and_time(tmp_path, capsys):
+    _source, target = install(tmp_path)
+    result = pin_skill("alpha", target)
+    assert result.pinned_version == "1.0.0"
+    assert result.pinned_at  # ISO timestamp recorded
+    assert result.drifted is False
+    assert result.to_dict()["pinned_version"] == "1.0.0"
+    entry = read_lock(target)["alpha"]
+    assert entry.pinned_version == "1.0.0"
+    assert entry.pinned_at == result.pinned_at
+    assert entry.effective_pinned_version == "1.0.0"
+    assert entry.pin_drifted is False
+    raw = json.loads((target / LOCK_FILENAME).read_text())
+    assert raw["skills"][0]["pinned_version"] == "1.0.0"
+    assert raw["skills"][0]["pinned_at"] == result.pinned_at
+    # Unpin clears the metadata, not just the flag.
+    removed = unpin_skill("alpha", target)
+    assert removed.pinned_version is None
+    assert "was pinned at v1.0.0" in removed.detail
+    raw = json.loads((target / LOCK_FILENAME).read_text())
+    assert "pinned" not in raw["skills"][0]
+    assert "pinned_version" not in raw["skills"][0]
+    assert "pinned_at" not in raw["skills"][0]
+
+
+def test_legacy_flag_only_pin_holds_recorded_version(tmp_path):
+    target = tmp_path / "installed"
+    write_versioned(target / "alpha")
+    (target / LOCK_FILENAME).write_text(json.dumps({
+        "format": 1,
+        "skills": [{"name": "alpha", "source": "/somewhere/alpha",
+                    "version": "1.0.0", "pinned": True,
+                    "installed_at": "2026-01-01T00:00:00+00:00"}],
+    }), encoding="utf-8")
+    entry = read_lock(target)["alpha"]
+    assert entry.pinned is True
+    assert entry.pinned_version is None  # nothing recorded then
+    assert entry.effective_pinned_version == "1.0.0"
+    assert entry.pin_drifted is False
+    [pin] = list_pins(target)
+    assert pin.pinned_version == "1.0.0"
+    # Pinning again is a no-op (no drift), not a rewrite.
+    again = pin_skill("alpha", target)
+    assert (again.status, again.changed) == ("already-pinned", False)
+    assert again.pinned_version == "1.0.0"
+
+
+def test_malformed_pinned_version_and_at_are_errors(tmp_path):
+    target = tmp_path / "installed"
+    write_versioned(target / "alpha")
+    for field in ("pinned_version", "pinned_at"):
+        (target / LOCK_FILENAME).write_text(json.dumps({
+            "format": 1,
+            "skills": [{"name": "alpha", "source": "/somewhere/alpha",
+                        "pinned": True, field: 123}],
+        }), encoding="utf-8")
+        with pytest.raises(SkillpackError, match=f"malformed {field}"):
+            read_lock(target)
+
+
+def test_pin_metadata_without_flag_is_dropped(tmp_path):
+    target = tmp_path / "installed"
+    write_versioned(target / "alpha")
+    (target / LOCK_FILENAME).write_text(json.dumps({
+        "format": 1,
+        "skills": [{"name": "alpha", "source": "/somewhere/alpha",
+                    "version": "1.0.0",
+                    "pinned_version": "0.9.0",
+                    "pinned_at": "2026-01-01T00:00:00+00:00"}],
+    }), encoding="utf-8")
+    entry = read_lock(target)["alpha"]
+    assert entry.pinned is False
+    assert entry.pinned_version is None
+    assert entry.effective_pinned_version is None
+
+
+def test_force_update_drifts_and_repin_moves_pin(tmp_path, capsys):
+    source, target = install(tmp_path)
+    pin_skill("alpha", target)
+    write_versioned(source, "2.0.0")
+    capsys.readouterr()
+    assert main(["update", "alpha", "--target", str(target),
+                 "--force", "--json"]) == 0
+    [result] = json.loads(capsys.readouterr().out)["results"]
+    assert result["pinned"] is True
+    assert result["pinned_version"] == "1.0.0"  # pin did not move
+    assert "pin at v1.0.0" in result["detail"]
+    assert "re-pins at v2.0.0" in result["detail"]
+    entry = read_lock(target)["alpha"]
+    assert (entry.version, entry.pinned_version) == ("2.0.0", "1.0.0")
+    assert entry.pin_drifted is True
+    # Plain update still skips, and now reports the drift.
+    skipped = update_skills(["alpha"], target).results[0]
+    assert skipped.status == "pinned"
+    assert skipped.pinned_version == "1.0.0"
+    assert "pinned at v1.0.0" in skipped.detail
+    assert "drifted" in skipped.detail
+    # Pinning again re-pins at the installed version (a change).
+    repinned = pin_skill("alpha", target)
+    assert (repinned.status, repinned.changed) == ("pinned", True)
+    assert repinned.pinned_version == "2.0.0"
+    assert "re-pinned at v2.0.0 (was pinned at v1.0.0)" in repinned.detail
+    assert read_lock(target)["alpha"].pin_drifted is False
+    # And once more is the usual idempotent no-op.
+    assert pin_skill("alpha", target).status == "already-pinned"
+
+
+def test_repin_drifted_but_folder_gone_errors(tmp_path):
+    source, target = install(tmp_path)
+    pin_skill("alpha", target)
+    record_install(target, "alpha", str(source), version="2.0.0")
+    assert read_lock(target)["alpha"].pin_drifted is True
+    shutil.rmtree(target / "alpha")
+    with pytest.raises(SkillpackError, match="folder is gone"):
+        pin_skill("alpha", target)
+    # Unpin still works from the entry alone.
+    assert unpin_skill("alpha", target).status == "unpinned"
+
+
+def test_record_install_preserves_pinned_version(tmp_path):
+    source, target = install(tmp_path)
+    pinned = pin_skill("alpha", target)
+    record_install(target, "alpha", str(source), version="9.9.9")
+    entry = read_lock(target)["alpha"]
+    assert entry.pinned is True
+    assert entry.pinned_version == "1.0.0"
+    assert entry.pinned_at == pinned.pinned_at
+    assert entry.pin_drifted is True
+    # Explicit pinned=True pins at the recorded version...
+    record_install(target, "alpha", str(source), version="9.9.9",
+                   pinned=True)
+    entry = read_lock(target)["alpha"]
+    assert entry.pinned_version == "9.9.9"
+    assert entry.pin_drifted is False
+    # ...and pinned=False clears flag and metadata.
+    record_install(target, "alpha", str(source), version="9.9.9",
+                   pinned=False)
+    entry = read_lock(target)["alpha"]
+    assert entry.pinned is False
+    assert entry.pinned_version is None and entry.pinned_at is None
+
+
+def test_list_surfaces_pinned_text_and_json(tmp_path, capsys):
+    _source, target = install(tmp_path)
+    install(tmp_path, "beta", target=target)
+    pin_skill("alpha", target)
+    capsys.readouterr()
+    assert main(["list", str(target)]) == 0
+    out = capsys.readouterr().out
+    assert "[pinned v1.0.0]" in out
+    beta_line = [line for line in out.splitlines()
+                 if line.startswith("beta")][0]
+    assert "[pinned" not in beta_line
+    assert main(["list", str(target), "--json"]) == 0
+    rows = {row["name"]: row
+            for row in json.loads(capsys.readouterr().out)}
+    assert rows["alpha"]["pinned"] is True
+    assert rows["alpha"]["pinned_version"] == "1.0.0"
+    assert rows["beta"]["pinned"] is False
+    assert rows["beta"]["pinned_version"] is None
+    # Drift is shown in the marker, not hidden.
+    record_install(target, "alpha", rows["alpha"]["source"],
+                   version="2.0.0")
+    assert main(["list", str(target)]) == 0
+    assert "[pinned v1.0.0, installed v2.0.0]" in capsys.readouterr().out
+
+
+def test_show_reports_pinned_version_and_drift(tmp_path, capsys):
+    source, target = install(tmp_path)
+    pin_skill("alpha", target)
+    detail = show_skill("alpha", target)
+    assert detail.pinned_version == "1.0.0"
+    assert detail.pinned_at
+    assert detail.pin_drifted is False
+    payload = detail.to_dict()
+    assert payload["pinned_version"] == "1.0.0"
+    assert payload["pin_drifted"] is False
+    record_install(target, "alpha", str(source), version="2.0.0")
+    detail = show_skill("alpha", target)
+    assert detail.pin_drifted is True
+    capsys.readouterr()
+    assert main(["show", "alpha", "--target", str(target)]) == 0
+    out = capsys.readouterr().out
+    assert "pinned: yes at v1.0.0" in out
+    assert "pin drift: installed v2.0.0" in out
+
+
+def test_outdated_reports_pinned_version(tmp_path):
+    source, target = install(tmp_path)
+    pin_skill("alpha", target)
+    write_versioned(source, "2.0.0")
+    report = check_outdated(
+        target, env={"SKILLPACK_REGISTRY": str(tmp_path / "absent.json")})
+    [entry] = report.entries
+    assert entry.pinned_version == "1.0.0"
+    assert entry.to_dict()["pinned_version"] == "1.0.0"
+    assert "pinned at v1.0.0" in entry.detail
+
+
+def test_pin_list_shows_drift(tmp_path, capsys):
+    source, target = install(tmp_path)
+    pin_skill("alpha", target)
+    record_install(target, "alpha", str(source), version="2.0.0")
+    [pin] = list_pins(target)
+    assert pin.drifted is True
+    assert pin.to_dict()["drifted"] is True
+    assert "drifted from the pin at v1.0.0" in pin.detail
+    capsys.readouterr()
+    assert main(["pin", "--list", "--target", str(target)]) == 0
+    out = capsys.readouterr().out
+    assert "pinned: alpha v1.0.0" in out
+    assert "drifted" in out
+
+
+def test_rename_preserves_pinned_version(tmp_path, capsys):
+    _source, target = install(tmp_path)
+    pinned = pin_skill("alpha", target)
+    capsys.readouterr()
+    assert main(["rename", "alpha", "beta",
+                 "--target", str(target)]) == 0
+    capsys.readouterr()
+    entry = read_lock(target)["beta"]
+    assert entry.pinned_version == "1.0.0"
+    assert entry.pinned_at == pinned.pinned_at
+
+
+def test_bundle_roundtrip_preserves_pinned_version(tmp_path):
+    from skillpack import export_bundle, import_bundle
+
+    _source, target = install(tmp_path)
+    pinned = pin_skill("alpha", target)
+    archive = tmp_path / "bundle.zip"
+    export_bundle(archive, target)
+    restored = tmp_path / "restored"
+    import_bundle(archive, restored)
+    entry = read_lock(restored)["alpha"]
+    assert entry.pinned is True
+    assert entry.pinned_version == "1.0.0"
+    assert entry.pinned_at == pinned.pinned_at

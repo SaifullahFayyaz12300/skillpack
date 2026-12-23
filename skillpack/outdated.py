@@ -101,6 +101,7 @@ class OutdatedEntry:
     checked_via: str | None = None
     detail: str = ""
     pinned: bool = False
+    pinned_version: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -112,6 +113,7 @@ class OutdatedEntry:
             "checked_via": self.checked_via,
             "detail": self.detail,
             "pinned": self.pinned,
+            "pinned_version": self.pinned_version,
         }
 
 
@@ -213,6 +215,8 @@ def check_outdated(directory: str | Path,
                                else recorded.version if recorded else None),
             source=recorded.source if recorded else None,
             pinned=recorded.pinned if recorded else False,
+            pinned_version=(recorded.effective_pinned_version
+                            if recorded else None),
         )
 
         # Available-version candidates: (version, via). Problems are
@@ -289,10 +293,12 @@ def check_outdated(directory: str | Path,
                     "not in the lockfile — reinstall it once to record "
                     "its source so `skillpack update` can refresh it")
         if entry.pinned:
+            held = (f" at v{entry.pinned_version}"
+                    if entry.pinned_version else "")
             notes.append(
-                "pinned — update skips it; "
+                f"pinned{held} — update skips it; "
                 f"`skillpack unpin {name}` to let it move"
-                if entry.status == "outdated" else "pinned")
+                if entry.status == "outdated" else f"pinned{held}")
         entry.detail = "; ".join(notes + problems)
         entries.append(entry)
 

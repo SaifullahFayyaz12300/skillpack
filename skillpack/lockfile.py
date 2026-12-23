@@ -5,7 +5,13 @@ Every ``skillpack install`` records an entry in
 installed from (a local path, an archive path, or a ``github:owner/repo``
 spec), and the skill's declared version at install time, and a SHA-256 for every
 installed file. An entry may also carry a pin (``skillpack pin``):
-a known-good version ``update`` must skip. That record is what makes ``skillpack update``
+a known-good version ``update`` must skip, recorded as ``pinned``
+plus the ``pinned_version`` it was pinned at and when (``pinned_at``),
+so a later forced update or bump that moves the installed version
+away from the pin is visible as drift instead of silently redefining
+what was pinned. Lockfiles written before ``pinned_version`` existed
+carry only the flag; those read as pinned at the recorded version.
+That record is what makes ``skillpack update``
 possible (re-install from the recorded source instead of the user
 having to remember where each skill came from) and what makes
 ``skillpack verify`` possible (prove the installed files are still
@@ -82,6 +88,38 @@ class LockEntry:
     # so unpinned entries (and pre-pin lockfiles) stay byte-identical
     # in shape; a missing key reads back as False.
     pinned: bool = False
+    # The version the pin was taken at, and when. Both serialize
+    # only while pinned; a pre-0.34 pin has neither and reads as
+    # pinned at the recorded ``version`` (see
+    # ``effective_pinned_version``). They survive reinstalls, forced
+    # updates, bumps, and renames — moving the installed version
+    # does not move the pin; `skillpack pin NAME` again re-pins at
+    # the version then installed.
+    pinned_version: str | None = None
+    pinned_at: str | None = None
+
+    @property
+    def effective_pinned_version(self) -> str | None:
+        """Version this pin holds, or None when not pinned.
+
+        A legacy pin (flag only, no ``pinned_version``) holds the
+        recorded install version — the only version it could have
+        meant when it was written.
+        """
+        if not self.pinned:
+            return None
+        return self.pinned_version or self.version
+
+    @property
+    def pin_drifted(self) -> bool:
+        """True when pinned but the recorded version moved off the pin.
+
+        Reachable via ``update --force``, a reinstall, or ``bump``:
+        the pin is kept, so the drift is reported (list/show/update)
+        until the user re-pins at the new version or unpins.
+        """
+        held = self.effective_pinned_version
+        return bool(held and self.version and held != self.version)
 
     def to_dict(self) -> dict:
         data = {
@@ -94,6 +132,10 @@ class LockEntry:
             data["files"] = dict(sorted(self.files.items()))
         if self.pinned:
             data["pinned"] = True
+            if self.pinned_version is not None:
+                data["pinned_version"] = self.pinned_version
+            if self.pinned_at is not None:
+                data["pinned_at"] = self.pinned_at
         return data
 
 
@@ -146,6 +188,20 @@ def read_lock(target_dir: str | Path) -> dict[str, LockEntry]:
                 f"lockfile {path} contains a malformed pinned flag "
                 f"for {item['name']!r} — fix or delete it, then "
                 "reinstall to rebuild the record")
+        pinned_version = item.get("pinned_version")
+        pinned_at = item.get("pinned_at")
+        for field_name, value in (("pinned_version", pinned_version),
+                                  ("pinned_at", pinned_at)):
+            if value is not None and not isinstance(value, str):
+                raise SkillpackError(
+                    f"lockfile {path} contains a malformed "
+                    f"{field_name} for {item['name']!r} — fix or "
+                    "delete it, then reinstall to rebuild the record")
+        if not pinned:
+            # Pin metadata without the flag is meaningless (a
+            # hand-edited leftover); drop it rather than resurrect
+            # a pin the flag says is gone.
+            pinned_version = pinned_at = None
         entries[item["name"]] = LockEntry(
             name=item["name"],
             source=item["source"],
@@ -153,6 +209,8 @@ def read_lock(target_dir: str | Path) -> dict[str, LockEntry]:
             installed_at=item.get("installed_at"),
             files=files,
             pinned=pinned,
+            pinned_version=pinned_version,
+            pinned_at=pinned_at,
         )
     return entries
 
@@ -185,12 +243,24 @@ def record_install(
     whose folder is absent (a remembered source) stores no hashes.
     The pin state survives a re-record (reinstall, ``update --force``)
     unless *pinned* is passed explicitly — refreshing where a skill
-    came from must never silently unpin a known-good version.
+    came from must never silently unpin a known-good version. The
+    pinned version/time survive with it, so a re-record at a newer
+    version shows up as pin drift, not a quietly moved pin; passing
+    ``pinned=True`` explicitly pins at *version*, ``pinned=False``
+    clears the pin and its metadata.
     """
     entries = read_lock(target_dir)
+    existing = entries.get(name)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     if pinned is None:
-        existing = entries.get(name)
         pinned = existing.pinned if existing is not None else False
+        pinned_version = (existing.pinned_version
+                          if existing is not None else None)
+        pinned_at = existing.pinned_at if existing is not None else None
+    elif pinned:
+        pinned_version, pinned_at = version, now
+    else:
+        pinned_version = pinned_at = None
     folder = Path(target_dir).expanduser() / name
     files = (hash_skill_files(folder)
              if folder.is_dir() and not folder.is_symlink() else None)
@@ -198,9 +268,11 @@ def record_install(
         name=name,
         source=source,
         version=version,
-        installed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        installed_at=now,
         files=files,
         pinned=pinned,
+        pinned_version=pinned_version if pinned else None,
+        pinned_at=pinned_at if pinned else None,
     )
     entries[name] = entry
     _write_lock(target_dir, entries)
@@ -236,7 +308,9 @@ def rename_install(
     moved = LockEntry(name=new_name, source=entry.source,
                       version=entry.version,
                       installed_at=entry.installed_at, files=files,
-                      pinned=entry.pinned)
+                      pinned=entry.pinned,
+                      pinned_version=entry.pinned_version,
+                      pinned_at=entry.pinned_at)
     entries[new_name] = moved
     _write_lock(target_dir, entries)
     return moved

@@ -118,6 +118,21 @@ class SkillDetail:
         return bool(self.lock_entry and self.lock_entry.pinned)
 
     @property
+    def pinned_version(self) -> str | None:
+        """Version the pin holds (legacy pins: recorded version)."""
+        return (self.lock_entry.effective_pinned_version
+                if self.lock_entry else None)
+
+    @property
+    def pinned_at(self) -> str | None:
+        return self.lock_entry.pinned_at if self.lock_entry else None
+
+    @property
+    def pin_drifted(self) -> bool:
+        """Pinned, but the recorded version moved off the pin."""
+        return bool(self.lock_entry and self.lock_entry.pin_drifted)
+
+    @property
     def file_count(self) -> int:
         return len(self.files)
 
@@ -147,6 +162,9 @@ class SkillDetail:
             "installed_version": self.installed_version,
             "installed_at": self.installed_at,
             "pinned": self.pinned,
+            "pinned_version": self.pinned_version,
+            "pinned_at": self.pinned_at,
+            "pin_drifted": self.pin_drifted,
             "ok": self.ok,
             "errors": list(self.errors),
             "warnings": list(self.warnings),

@@ -102,6 +102,9 @@ class UpdateResult:
     detail: str = ""
     error: str | None = None
     pinned: bool = False
+    # Effective version the pin holds (legacy flag-only pins report
+    # the recorded version); None when not pinned.
+    pinned_version: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -122,6 +125,7 @@ class UpdateResult:
             "detail": self.detail,
             "error": self.error,
             "pinned": self.pinned,
+            "pinned_version": self.pinned_version,
         }
 
 
@@ -284,15 +288,21 @@ def _update_one(name, root, lock, folders, freshness, *, dry_run, force):
         return result
 
     result.pinned = entry.pinned
+    result.pinned_version = entry.effective_pinned_version
     if entry.pinned and not force:
         # A pin is checked before the source is even inspected: a
         # pinned skill stays put whatever its source now holds (or
         # whether the source still exists at all).
         result.status = "pinned"
-        held = (f" at v{installed_version}" if installed_version
-                else "")
+        held_version = entry.effective_pinned_version or installed_version
+        held = f" at v{held_version}" if held_version else ""
+        drift = ""
+        if entry.pin_drifted:
+            drift = (f"installed v{entry.version} has drifted from "
+                     f"the pin; `skillpack pin {name}` re-pins at "
+                     f"v{entry.version}; ")
         result.detail = (
-            f"pinned{held} — update skipped; "
+            f"pinned{held} — update skipped; {drift}"
             f"`skillpack unpin {name}` to let it move, "
             "or --force to update anyway (pin kept)")
         return result
@@ -437,8 +447,14 @@ def _reinstall(result, entry, root):
         result.detail = (f"v{result.previous_version} -> "
                          f"v{result.version}")
     if entry.pinned:
-        # Only reachable via --force; record_install kept the pin.
+        # Only reachable via --force; record_install kept the pin
+        # (and its pinned version, so the move shows as drift).
+        held = entry.effective_pinned_version
+        note = "updated despite the pin (--force); pin kept"
+        if held and result.version and held != result.version:
+            note = (f"updated despite the pin at v{held} (--force); "
+                    f"pin kept — `skillpack pin {result.name}` "
+                    f"re-pins at v{result.version}")
         result.detail = "; ".join(part for part in (
-            result.detail,
-            "updated despite the pin (--force); pin kept") if part)
+            result.detail, note) if part)
     return result

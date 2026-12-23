@@ -4,6 +4,39 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-23
+
+### Added
+
+- Pins now record what they hold: `skillpack pin NAME... [--target
+  DIR] [--json]` / `skillpack unpin NAME...` (pinning itself shipped
+  earlier) now store `pinned_version` and `pinned_at` in the
+  lockfile entry alongside the `pinned` flag, and `update` keeps
+  skipping pinned skills (status `pinned`, dry runs and `--json`
+  included, now with `pinned_version` per result). The pinned
+  version survives reinstalls, `update --force`, bumps, renames,
+  and export/import bundles, so moving the installed version off
+  the pin is reported as drift — `list` marks it `[pinned vX,
+  installed vY]` (plain `[pinned vX]` otherwise; `pinned` /
+  `pinned_version` in `list --json`, which previously showed no pin
+  state at all), `show` reports the pinned version/time and a
+  `pin drift:` line (`pinned_version` / `pinned_at` /
+  `pin_drifted` in JSON), `pin --list` and `outdated` name the
+  version held, and a forced update says which version the pin
+  still holds. Pinning a drifted skill again re-pins at the
+  version now installed (a reported change; otherwise pin/unpin
+  stay idempotent no-ops), and unpinning clears the recorded
+  version/time with the flag. Backward compatible: lockfiles with
+  only the old flag read as pinned at the recorded version,
+  malformed `pinned_version` / `pinned_at` values are clear
+  errors, and pin metadata without the flag is dropped rather than
+  resurrecting a pin. Library API: `LockEntry.pinned_version`,
+  `LockEntry.pinned_at`, `LockEntry.effective_pinned_version`,
+  `LockEntry.pin_drifted`, and `pinned_version` / `pinned_at` /
+  `drifted` on pin, update, outdated, and show results. 13 new
+  tests. (This release also carries the 0.33.0 `index` /
+  `changelog` / `readme` commands to PyPI.)
+
 ## [0.33.0] - 2026-12-22
 
 ### Added
