@@ -4,6 +4,111 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.0] - 2026-12-24
+
+### Added
+
+- `skillpack tree [PATH] [--depth N] [--sizes] [--json]`: draw one
+  skill folder, or a whole library directory (default: current
+  directory), as a visual branch tree. Skills carry a valid mark
+  (`✓`, with version/author when declared) or an invalid mark
+  (`✗` plus the first validation error); supporting files nest
+  underneath, and stray folders, loose files, and hidden entries in
+  a library are drawn unmarked. Ordering is deterministic: folders
+  before files (skills among the folders), each group sorted
+  case-insensitively with the exact name as tie-breaker, `SKILL.md`
+  first among a skill's files. Symlinks are shown as
+  `name -> target` and never followed (broken links included), and
+  caches (`__pycache__`, `.git`, `.pytest_cache`, `.DS_Store`,
+  `*.pyc`) are excluded, as in `stats`. `--depth N` limits the
+  levels drawn below `PATH` (at least 1; cut-off folders get a `…`
+  line and `"truncated": true` in JSON); `--sizes` annotates file
+  sizes and recursive folder totals — the real totals even where
+  `--depth` hides the files inside, symlinks counted at link size.
+  A one-line summary (skills valid/invalid, folders, files,
+  symlinks, total size with `--sizes`) closes the output. Nothing
+  is written. `--json` emits `{path, kind, depth, sizes, summary,
+  tree}` with the same nodes (name, root-relative path, kind, size,
+  symlink target, valid/version/author/errors, truncated flag,
+  children). Exit code: 0 when every skill is valid, 1 when any
+  skill is invalid or `PATH`/`--depth` is bad. Library API:
+  `build_tree`, `render_tree`, `TreeReport`, `TreeNode`. Shell
+  completion picks the command up from the parser. 20 new tests.
+
+## [0.38.0] - 2026-12-24
+
+### Added
+
+- `skillpack prompt PATH [--no-files] [--max-file-bytes N]
+  [-o FILE] [--json]`: render one skill folder, or every skill in a
+  library directory, as a single self-contained paste-ready prompt
+  for assistants that cannot load skill folders. The frontmatter
+  becomes a title, a description quote, and a version/author/tags
+  line; the instruction body follows verbatim (line endings
+  normalised to LF); supporting text files are then inlined sorted
+  by relative path, each in a fenced block whose fence is longer
+  than any backtick run inside the file. Inlining is conservative
+  because the prompt is meant to leave the machine: hidden files
+  and folders (`.env`, `.git/`), symlinked files and folders (never
+  followed), binary files (NUL byte or invalid UTF-8), and files
+  larger than `--max-file-bytes` (default 65536) are listed as
+  omitted with their size and reason, never inlined or silently
+  truncated; caches are dropped entirely. `--no-files` renders the
+  summary and body only, listing supporting files by name and size.
+  A skill whose frontmatter does not parse still renders — the
+  whole file becomes the body, with a note saying so — and an empty
+  body is called out; only an unreadable or non-UTF-8 `SKILL.md`
+  is a per-skill error, without stopping the rest of a library
+  (library skills are separated by a horizontal rule). By default
+  the prompt goes to stdout and nothing is written; `-o FILE`
+  writes it (or the `--json` report) and prints a one-line summary;
+  errors go to stderr so stdout stays paste-clean. `--json` emits
+  `{path, kind, include_files, max_file_bytes, summary, skills,
+  markdown}` with per-file included/listed/omitted status. Exit
+  code: 0 when every skill rendered, 1 on any error or a bad
+  `PATH`/`--max-file-bytes`. Library API: `build_prompt`,
+  `render_skill_prompt`, `PromptReport`, `SkillPrompt`,
+  `PromptFile`, `DEFAULT_PROMPT_MAX_FILE_BYTES`. Shell completion
+  picks the command up from the parser. 17 new tests.
+
+## [0.37.0] - 2026-12-24
+
+### Added
+
+- `skillpack toc PATH [--write] [--json] [--max-depth N]`:
+  generate a Markdown table of contents from a skill's `SKILL.md`
+  headings, for one skill folder or every skill in a library
+  directory. Entries are the H2 headings down to `--max-depth`
+  (default 3, at most 6; the H1 title is not listed), rendered as
+  a nested list of GitHub anchor links — lowercase, punctuation
+  stripped (hyphens/underscores kept), spaces to hyphens, repeated
+  headings suffixed `-1`/`-2` in document order counting every
+  heading in the file (H1 and deeper-than-`--max-depth` included),
+  exactly as GitHub numbers them. Inline formatting (links, code
+  spans, emphasis, HTML tags) is reduced to plain text; headings
+  inside fenced code blocks, frontmatter, an existing TOC block,
+  or indented as code are skipped, and a skill whose frontmatter
+  does not parse still gets a TOC. By default the TOC is only
+  printed (a library prints each skill's under an HTML-comment
+  separator) and nothing is written. `--write` inserts or
+  refreshes the block between `<!-- skillpack:toc -->` and
+  `<!-- /skillpack:toc -->` markers, creating it after the H1
+  (after the frontmatter, or at the top, with no H1) when absent;
+  it is idempotent, writes atomically keeping permissions and
+  line-ending style, and does not rewrite an already-current
+  file. Malformed markers (lone, duplicated, reversed) or a
+  symlinked skill folder/`SKILL.md` are per-skill errors leaving
+  the file untouched, without stopping the rest; a skill with no
+  headings in range has an empty TOC. `--json` emits `{path,
+  kind, write, max_depth, summary, skills}` with per-entry level,
+  text, anchor, and line. Exit code: 0 when every skill printed
+  or was written/unchanged, 1 on any error or a bad
+  `PATH`/`--max-depth`. Library API: `generate_toc`,
+  `extract_headings`, `render_toc`, `insert_toc`, `github_anchor`,
+  `TocReport`, `SkillToc`, `TocEntry`, `TOC_START`, `TOC_END`,
+  `DEFAULT_TOC_MAX_DEPTH`. Shell completion picks the command up
+  from the parser. 29 new tests.
+
 ## [0.36.0] - 2026-12-23
 
 ### Added

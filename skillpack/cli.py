@@ -31,6 +31,7 @@ from .outdated import check_outdated
 from .pack import archive_sha256, inspect_archive, pack_skill
 from .pin import list_pins, pin_skills, unpin_skills
 from .preview import PreviewResult, preview_install
+from .prompt import DEFAULT_PROMPT_MAX_FILE_BYTES, build_prompt
 from .prune import prune_library
 from .readme import build_readme, write_readme
 from .registry import build_index, registry_path, search, write_index
@@ -39,6 +40,8 @@ from .rename import rename_skill
 from .show import show_skill
 from .stats import library_stats
 from .tags import library_tags
+from .toc import DEFAULT_TOC_MAX_DEPTH, generate_toc
+from .tree import build_tree, render_tree
 from .update import install_from_source, update_skills
 from .validate import validate_skill
 from .verify import is_bare_name, verify_library, verify_paths
@@ -1000,6 +1003,127 @@ def _cmd_fmt(args: argparse.Namespace) -> int:
     return 1 if report.check and report.any_changes else 0
 
 
+def _cmd_toc(args: argparse.Namespace) -> int:
+    """Generate a Markdown table of contents from SKILL.md headings.
+
+    PATH is one skill folder or a library directory. Entries are
+    the H2 headings down to --max-depth (default 3), rendered as a
+    nested list of GitHub anchor links (lowercase, punctuation
+    stripped, spaces to hyphens, repeated headings suffixed
+    -1/-2 in document order, counting the H1 and deeper headings
+    as GitHub does); headings in fenced code blocks, frontmatter,
+    or an existing TOC block are skipped. By default the TOC is
+    only printed (a library prints each skill's TOC under an HTML
+    comment separator) and nothing is written. --write inserts or
+    refreshes the block between <!-- skillpack:toc --> and
+    <!-- /skillpack:toc --> markers in each SKILL.md, creating it
+    after the H1 when absent; it is idempotent, writes atomically,
+    and a skill with malformed markers or a symlinked folder/file
+    is reported as an error and left untouched, without stopping
+    the rest. --json emits {path, kind, write, max_depth, summary,
+    skills}. Exit code: 0 when every skill printed or was
+    written/unchanged, 1 on any error or a bad PATH/--max-depth.
+    """
+    report = generate_toc(args.path, write=args.write,
+                          max_depth=args.max_depth)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    elif report.write:
+        for skill in report.skills:
+            if skill.status == "error":
+                print(f"toc: {skill.name}: error: {skill.error}")
+            elif skill.status == "written":
+                print(f"toc: {skill.name}: written "
+                      f"({len(skill.entries)} entr"
+                      f"{'y' if len(skill.entries) == 1 else 'ies'})")
+            else:
+                print(f"toc: {skill.name}: already up to date")
+        summary = report.summary
+        print(f"toc: {summary['skills']} skill(s), "
+              f"{summary['entries']} entries, "
+              f"{summary['written']} written, "
+              f"{summary['unchanged']} unchanged, "
+              f"{summary['errors']} error(s)")
+    elif report.kind == "skill":
+        skill = report.skills[0]
+        if skill.status == "error":
+            print(f"toc: {skill.name}: error: {skill.error}")
+        else:
+            print(skill.markdown, end="")
+    else:
+        for skill in report.skills:
+            if skill.status == "error":
+                print(f"toc: {skill.name}: error: {skill.error}")
+                continue
+            label = " ".join(skill.name.splitlines()) \
+                .replace("--", "- -").replace(">", "")
+            print(f"<!-- skillpack toc: {label} -->")
+            print(skill.markdown, end="")
+    return 1 if report.summary["errors"] else 0
+
+def _cmd_prompt(args: argparse.Namespace) -> int:
+    """Render a skill (or library) as one paste-ready prompt.
+
+    PATH is one skill folder or a library directory. The prompt is
+    the frontmatter summary (name, description, version/author/tags
+    when declared) plus the SKILL.md instruction body, then every
+    supporting text file inlined in a fenced block sorted by path —
+    for assistants that cannot load skill folders. Hidden files,
+    symlinks, binary files, and files over --max-file-bytes are
+    listed as omitted with their size, never inlined or truncated;
+    --no-files lists supporting files by name only. A skill whose
+    frontmatter does not parse still renders, whole file included
+    with a note. By default the prompt goes to stdout and nothing
+    is written; -o writes it (or the --json report) to a file and
+    prints a one-line summary. Errors go to stderr so stdout stays
+    paste-clean. Exit code: 0 when every skill rendered, 1 on any
+    error or a bad PATH/--max-file-bytes.
+    """
+    report = build_prompt(args.path,
+                          include_files=not args.no_files,
+                          max_file_bytes=args.max_file_bytes)
+    text = (json.dumps(report.to_dict(), indent=2) + "\n"
+            if args.json else report.markdown)
+    for skill in report.skills:
+        if skill.status == "error":
+            print(f"prompt: {skill.name}: error: {skill.error}",
+                  file=sys.stderr)
+    if args.output:
+        destination = Path(args.output).expanduser()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text, encoding="utf-8")
+        summary = report.summary
+        print(f"prompt: {summary['ok']} skill(s), "
+              f"{summary['files_included']} file(s) inlined, "
+              f"{summary['files_omitted']} omitted, "
+              f"{summary['characters']} characters, "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif text:
+        print(text, end="")
+    return 1 if report.summary["errors"] else 0
+
+
+def _cmd_tree(args: argparse.Namespace) -> int:
+    """Draw a skill folder or library as a visual tree.
+
+    PATH (default: current directory) is one skill folder or a
+    library directory. Skills carry a valid/invalid mark with
+    version/author when declared; supporting files nest underneath,
+    folders before files, deterministically sorted. Symlinks are
+    shown as ``name -> target`` and never followed; caches are
+    excluded. --depth N limits levels below the root (cut-off
+    folders get a ``…`` line); --sizes annotates files and folder
+    totals. Nothing is written. Exit code: 0 when every skill is
+    valid, 1 when any skill is invalid or PATH/--depth is bad.
+    """
+    report = build_tree(args.path, depth=args.depth, sizes=args.sizes)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_tree(report), end="")
+    return 1 if report.summary["invalid"] else 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1658,7 +1782,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, generate a table of contents, render a paste-ready prompt, draw a skills tree, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2112,6 +2236,75 @@ def build_parser() -> argparse.ArgumentParser:
     p_fmt.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_fmt.set_defaults(func=_cmd_fmt)
+
+    p_toc = sub.add_parser(
+        "toc",
+        help="generate a Markdown table of contents from a skill's "
+             "SKILL.md headings (or every skill in a library)")
+    p_toc.add_argument(
+        "path", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders")
+    p_toc.add_argument(
+        "--write", action="store_true",
+        help="insert/refresh the TOC between skillpack:toc markers "
+             "in SKILL.md (default: print only, nothing written)")
+    p_toc.add_argument(
+        "--max-depth", type=int, default=DEFAULT_TOC_MAX_DEPTH,
+        metavar="N",
+        help="deepest heading level to list, 1-6 (default: "
+             f"{DEFAULT_TOC_MAX_DEPTH}; the H1 title is not listed)")
+    p_toc.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_toc.set_defaults(func=_cmd_toc)
+
+    p_prompt = sub.add_parser(
+        "prompt",
+        help="render a skill (or every skill in a library) as one "
+             "self-contained paste-ready prompt, supporting text "
+             "files inlined")
+    p_prompt.add_argument(
+        "path", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders")
+    p_prompt.add_argument(
+        "--no-files", action="store_true",
+        help="list supporting files by name instead of inlining "
+             "their contents")
+    p_prompt.add_argument(
+        "--max-file-bytes", type=int,
+        default=DEFAULT_PROMPT_MAX_FILE_BYTES, metavar="N",
+        help="largest supporting file to inline; bigger files are "
+             "listed as omitted (default: "
+             f"{DEFAULT_PROMPT_MAX_FILE_BYTES})")
+    p_prompt.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="prompt file to write (default: print to stdout, "
+             "nothing written)")
+    p_prompt.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_prompt.set_defaults(func=_cmd_prompt)
+
+    p_tree = sub.add_parser(
+        "tree",
+        help="draw a skill folder or library as a visual tree, "
+             "skills marked valid/invalid, supporting files nested")
+    p_tree.add_argument(
+        "path", nargs="?", default=".", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders (default: current "
+             "directory)")
+    p_tree.add_argument(
+        "--depth", type=int, default=None, metavar="N",
+        help="deepest level below PATH to draw, at least 1 "
+             "(default: unlimited; cut-off folders get a … line)")
+    p_tree.add_argument(
+        "--sizes", action="store_true",
+        help="show file sizes and recursive folder totals "
+             "(caches excluded, symlinks not followed)")
+    p_tree.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_tree.set_defaults(func=_cmd_tree)
 
     p_remove = sub.add_parser(
         "remove",

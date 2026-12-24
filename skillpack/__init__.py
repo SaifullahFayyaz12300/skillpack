@@ -4,7 +4,9 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
-renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, generates a Markdown table of contents from SKILL.md headings,
+ renders a skill as one paste-ready prompt with supporting files inlined,
+draws a skill or library as a visual tree with valid/invalid marks, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -16,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.36.0"
+__version__ = "0.39.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -50,6 +52,9 @@ from .index import (DEFAULT_INDEX_TITLE, SkillIndexEntry,
 from .pack import ArchiveInfo, archive_sha256, inspect_archive, pack_skill, unpack_skill
 from .pin import PinReport, PinResult, list_pins, pin_skill, pin_skills, pinned_names, unpin_skill, unpin_skills
 from .preview import PreviewResult, preview_install
+from .prompt import (DEFAULT_PROMPT_MAX_FILE_BYTES, PromptFile,
+                     PromptReport, SkillPrompt, build_prompt,
+                     render_skill_prompt)
 from .prune import (CACHE_DIRS, CACHE_FILES, CACHE_SUFFIXES, PruneItem,
                     PruneReport, prune_library)
 from .registry import RegistryEntry, build_index, load_index, registry_path, search, write_index
@@ -60,6 +65,10 @@ from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
 from .tags import TagCount, TagReport, library_tags
+from .toc import (DEFAULT_TOC_MAX_DEPTH, TOC_END, TOC_START, SkillToc,
+                  TocEntry, TocReport, extract_headings, generate_toc,
+                  github_anchor, insert_toc, render_toc)
+from .tree import TreeNode, TreeReport, build_tree, render_tree
 from .update import UpdateReport, UpdateResult, update_skills
 from .validate import ValidationResult, validate_skill
 from .verify import (VerifyEntry, VerifyPathResult, VerifyPathsReport,
@@ -85,6 +94,8 @@ __all__ = [
     "DEFAULT_CATALOG_TITLE",
     "DEFAULT_CHANGELOG_TITLE",
     "DEFAULT_INDEX_TITLE",
+    "DEFAULT_PROMPT_MAX_FILE_BYTES",
+    "DEFAULT_TOC_MAX_DEPTH",
     "Config",
     "CoverageReport",
     "DiffResult",
@@ -117,11 +128,15 @@ __all__ = [
     "PinReport",
     "PinResult",
     "PreviewResult",
+    "PromptFile",
+    "PromptReport",
     "PruneItem",
     "PruneReport",
     "README_FILENAME",
     "ReadmeReport",
     "SUPPORTED_SHELLS",
+    "TOC_END",
+    "TOC_START",
     "RegistryEntry",
     "RelatedReport",
     "RelatedSkill",
@@ -139,10 +154,16 @@ __all__ = [
     "SkillInfo",
     "SnapshotEntry",
     "SkillNode",
+    "SkillPrompt",
     "SkillReadme",
     "SkillStats",
+    "SkillToc",
     "TagCount",
     "TagReport",
+    "TocEntry",
+    "TocReport",
+    "TreeNode",
+    "TreeReport",
     "UpdateReport",
     "UpdateResult",
     "SkillpackError",
@@ -153,6 +174,8 @@ __all__ = [
     "VerifyReport",
     "__version__",
     "archive_sha256",
+    "build_prompt",
+    "build_tree",
     "bump_skill",
     "bump_skills",
     "bump_version",
@@ -219,6 +242,13 @@ __all__ = [
     "validate_skill",
     "format_skill_text",
     "format_skills",
+    "extract_headings",
+    "generate_toc",
+    "github_anchor",
+    "insert_toc",
+    "render_skill_prompt",
+    "render_tree",
+    "render_toc",
     "freeze_library",
     "read_freeze",
     "restore_freeze",

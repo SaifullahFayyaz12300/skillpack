@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -841,6 +841,119 @@ formats. Exit code: 0 when every skill is canonical or was written, 1 on
 any error, or under `--check`/`--diff` when anything would change;
 `--json` emits `{path, kind, check, any_changes, summary, skills}`.
 
+### Table of contents for SKILL.md
+
+```bash
+skillpack toc skills/my-skill            # print the TOC, write nothing
+skillpack toc ./skills                   # every skill in a library
+skillpack toc skills/my-skill --write    # insert/refresh it in SKILL.md
+skillpack toc ./skills --write --max-depth 2
+skillpack toc ./skills --json            # machine-readable report
+# - [Workflow](#workflow)
+#   - [Step one](#step-one)
+# - [Rules](#rules)
+```
+
+Long instruction files are hard to navigate. `toc` reads the
+headings in `SKILL.md` (one skill folder, or every skill in a
+library directory, as with `fmt`) and renders the H2 headings down
+to `--max-depth` (default 3) as a nested Markdown list of GitHub
+anchor links: lowercase, punctuation stripped, spaces to hyphens,
+repeated headings suffixed `-1`/`-2` in document order — counting
+the H1 title and deeper-than-`--max-depth` headings, exactly as
+GitHub numbers them, so links never point at the wrong twin. The
+H1 itself is not listed, inline formatting (links, code spans,
+emphasis) is reduced to plain text, and headings inside fenced
+code blocks, frontmatter, or an existing TOC block are skipped.
+
+By default nothing is written. `--write` puts the TOC between
+`<!-- skillpack:toc -->` and `<!-- /skillpack:toc -->` markers in
+`SKILL.md` — refreshing an existing block in place, or creating
+it after the H1 when there are no markers — idempotently, with an
+atomic write that keeps the file's permissions and line-ending
+style; an already-current file is not rewritten. A skill with
+malformed markers (lone, duplicated, or reversed) or one that
+would need writing through a symlink is reported as an error and
+left untouched, without stopping the rest; a skill with no
+headings in range has an empty TOC. Exit code: 0 when every skill
+printed or was written/unchanged, 1 on any error; `--json` emits
+`{path, kind, write, max_depth, summary, skills}` with each
+skill's entries (level, text, anchor, line) and rendered Markdown.
+
+### Paste a skill into any assistant
+
+```bash
+skillpack prompt skills/my-skill              # one prompt, to stdout
+skillpack prompt ./skills                     # every skill in a library
+skillpack prompt skills/my-skill --no-files   # body only, files listed
+skillpack prompt skills/my-skill -o prompt.md # write it to a file
+skillpack prompt ./skills --json              # machine-readable report
+# # Skill: my-skill
+#
+# > What the skill does and when to use it.
+#
+# <instruction body, then supporting files in fenced blocks>
+```
+
+Skill folders only work in tools that know how to load them. `prompt`
+flattens a skill — or every skill in a library, separated by a
+horizontal rule — into one self-contained Markdown document to paste
+into any chat window or API call: the frontmatter as a title,
+description quote, and version/author/tags line, the instruction body
+verbatim, then each supporting text file inlined in a fenced block
+(sorted by path, fence longer than any backtick run inside the file).
+Inlining is conservative because the result leaves the machine:
+hidden files (`.env` and friends), symlinks, binary files, and files
+over `--max-file-bytes` (default 65536) are listed as omitted with
+their size, never inlined or silently truncated; `--no-files` lists
+supporting files by name only. A skill whose frontmatter does not
+parse still renders, whole file included with a note. Nothing is
+written unless `-o FILE` is given (the `--json` report goes there
+too); errors go to stderr so stdout stays paste-clean. Exit code: 0
+when every skill rendered, 1 on any error; `--json` emits
+`{path, kind, include_files, max_file_bytes, summary, skills,
+markdown}`.
+
+### See the shape of a library
+
+```bash
+skillpack tree                        # current directory
+skillpack tree ./skills               # every skill in a library
+skillpack tree skills/my-skill        # one skill folder
+skillpack tree ./skills --depth 1     # skills only, no files
+skillpack tree ./skills --sizes       # + file sizes, folder totals
+skillpack tree ./skills --json        # machine-readable tree
+# skills/
+# ├── alpha/  [✓ v1.2.0 by Ada]
+# │   ├── SKILL.md
+# │   └── examples/
+# │       └── timing.csv
+# └── beta/  [✗ invalid: description is too short ...]
+#
+# 2 skill(s) (1 valid, 1 invalid), 1 folder(s), 3 file(s), 0 symlink(s)
+```
+
+`list` names the skills and `stats` measures them; `tree` shows the
+shape — each skill marked valid or invalid (with the first error),
+version and author when declared, and its supporting files nested
+underneath. `PATH` is one skill folder or a library directory
+(default: the current directory); stray folders, loose files, and
+hidden entries in a library are drawn too, unmarked, because seeing
+them is usually why the tree was asked for. Ordering is
+deterministic: folders before files, each group sorted
+case-insensitively, `SKILL.md` first among a skill's files.
+Symlinks are shown as `name -> target` and never followed, and
+caches (`__pycache__`, `.git`, `.pytest_cache`, `.DS_Store`,
+`*.pyc`) are excluded. `--depth N` limits the levels drawn below
+`PATH` (1 = immediate children only; cut-off folders get a `…`
+line), and `--sizes` annotates files and recursive folder totals —
+the real totals, even where `--depth` hides the files inside.
+Nothing is written. Exit code: 0 when every skill is valid, 1 when
+any skill is invalid or `PATH`/`--depth` is bad; `--json` emits
+`{path, kind, depth, sizes, summary, tree}` with the same nodes
+(name, root-relative path, kind, size, symlink target,
+valid/version/author/errors, truncated flag, children).
+
 ### Show one installed skill
 
 ```bash
@@ -1186,7 +1299,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_changelog, build_readme, build_skill_index, format_skills, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_catalog, build_changelog, build_readme, build_skill_index, format_skills, generate_toc, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1225,6 +1338,8 @@ notes = build_changelog("before.json", "~/.config/skills").to_markdown()  # rele
 readmes = write_readme("~/.config/skills")  # a README.md in every skill folder
 formatted = format_skills("~/.config/skills", write=False)  # frontmatter canonical?
 print(formatted.any_changes, formatted.summary)
+toc = generate_toc("skills/my-skill")  # Markdown TOC from SKILL.md headings
+print(toc.skills[0].markdown)
 print(readmes.summary)  # written/skipped/invalid counts
 print(dupes.summary, dupes.groups)
 bump = bump_skill("credit-saver", "~/.config/skills", part="minor")
