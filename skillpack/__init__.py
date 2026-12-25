@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.39.0"
+__version__ = "0.42.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -29,6 +29,9 @@ from .changelog import (DEFAULT_CHANGELOG_TITLE, ChangelogReport, ChangedSkill,
                         write_changelog)
 from .bump import BUMP_PARTS, BumpReport, BumpResult, bump_skill, bump_skills, bump_version
 from .bundle import BundleSkill, ExportResult, ImportResult, export_bundle, import_bundle
+from .codeblocks import (CodeBlock, CodeBlocksFile, CodeBlocksReport,
+                         build_codeblocks, extract_codeblocks,
+                         render_codeblocks, write_codeblocks)
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import Config, config_path, default_skills_dir, load_config, set_skills_dir
 from .core import SkillInfo, SkillpackError, init_skill, install_skill, list_skills, remove_skill
@@ -42,7 +45,11 @@ from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
 from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
+from .links import LinkEntry, LinksReport, check_links, render_links
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
+from .outline import (DEFAULT_OUTLINE_MAX_DEPTH, OutlineFile,
+                      OutlineReport, OutlineSection, build_outline,
+                      parse_outline, render_outline)
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
 from .github import FIND_SORTS, GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
@@ -88,12 +95,16 @@ __all__ = [
     "BundleSkill",
     "CatalogEntry",
     "CatalogReport",
+    "CodeBlock",
+    "CodeBlocksFile",
+    "CodeBlocksReport",
     "ChangedSkill",
     "ChangelogReport",
     "COVERAGE_CHECKS",
     "DEFAULT_CATALOG_TITLE",
     "DEFAULT_CHANGELOG_TITLE",
     "DEFAULT_INDEX_TITLE",
+    "DEFAULT_OUTLINE_MAX_DEPTH",
     "DEFAULT_PROMPT_MAX_FILE_BYTES",
     "DEFAULT_TOC_MAX_DEPTH",
     "Config",
@@ -121,8 +132,13 @@ __all__ = [
     "LibraryStats",
     "LibrarySnapshot",
     "LintIssue",
+    "LinkEntry",
+    "LinksReport",
     "LintResult",
     "LockEntry",
+    "OutlineFile",
+    "OutlineReport",
+    "OutlineSection",
     "OutdatedEntry",
     "OutdatedReport",
     "PinReport",
@@ -181,11 +197,14 @@ __all__ = [
     "bump_version",
     "audit",
     "build_catalog",
+    "build_codeblocks",
     "build_changelog",
     "build_readme",
     "build_skill_index",
     "build_index",
+    "build_outline",
     "check_outdated",
+    "check_links",
     "config_path",
     "default_skills_dir",
     "load_config",
@@ -194,6 +213,7 @@ __all__ = [
     "doctor",
     "find_duplicates",
     "export_bundle",
+    "extract_codeblocks",
     "inspect_archive",
     "init_skill",
     "install_skill",
@@ -220,7 +240,10 @@ __all__ = [
     "rename_skill",
     "registry_path",
     "related_skills",
+    "render_links",
+    "render_outline",
     "render_catalog",
+    "render_codeblocks",
     "render_changelog",
     "render_skill_readme",
     "render_skill_index",
@@ -228,6 +251,7 @@ __all__ = [
     "preview_install",
     "prune_library",
     "parse_frontmatter",
+    "parse_outline",
     "text_field",
     "pin_skill",
     "pin_skills",
@@ -255,6 +279,7 @@ __all__ = [
     "verify_library",
     "verify_paths",
     "write_catalog",
+    "write_codeblocks",
     "write_changelog",
     "write_readme",
     "write_skill_index",

@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -954,6 +954,103 @@ any skill is invalid or `PATH`/`--depth` is bad; `--json` emits
 (name, root-relative path, kind, size, symlink target,
 valid/version/author/errors, truncated flag, children).
 
+### Check every Markdown link
+
+```bash
+skillpack links                       # current directory
+skillpack links ./skills              # every skill in a library
+skillpack links skills/my-skill       # one skill folder
+skillpack links ./skills --strict     # also fail on external links
+skillpack links ./skills --json       # machine-readable report
+```
+
+`links` inventories every inline link and image in every Markdown
+file under a skill folder or library: relative links must exist on
+disk, `#anchors` must match a heading in the target file (GitHub
+slug rules, duplicate headings suffixed `-1`, `-2`, ...), and
+external links (`https://`, `mailto:`, ...) are listed but never
+fetched — no network, ever. Links inside code fences and code spans
+are examples and are skipped; reference-style links are resolved
+through their definitions; symlinks are never followed and caches
+are skipped. Nothing is written. Exit code: 0 when nothing is
+broken, 1 when any link is broken or a broken anchor (with
+`--strict`, external links also fail); `--json` emits
+`{path, kind, summary, links}` with source file and line for each.
+
+### Outline headings and section sizes
+
+```bash
+skillpack outline skills/my-skill            # every Markdown file in a skill
+skillpack outline ./skills                   # every skill in a library
+skillpack outline skills/my-skill/SKILL.md   # one Markdown file
+skillpack outline ./skills --max-depth 2     # list H1-H2 only
+skillpack outline ./skills --json            # machine-readable report
+# skills/my-skill (skill): 1 file(s), 2 section(s), 42 word(s)
+# SKILL.md — 42 word(s), 2 section(s)
+#   # my-skill (#my-skill) — 5 own / 42 total word(s), line 6
+#     ## Workflow (#workflow) — 37 own / 37 total word(s), line 12
+```
+
+`outline` shows the shape of the writing: every Markdown file under a
+skill folder or library (or one single `.md` file), each file's
+headings nested as a tree with GitHub anchors (duplicates suffixed
+`-1`, `-2`, ...). Every section reports *own* words — written
+directly under the heading — and *total* words including subsections,
+so a bloated section, or a heading with almost nothing under it, is
+visible at a glance; words before the first heading are the preamble.
+Frontmatter, fenced code blocks (a `#` inside one is not a heading),
+HTML comments, and reference-link definitions do not count.
+`--max-depth N` (1-6, default 6) limits which headings are listed;
+words under a hidden deeper heading still roll into its ancestors'
+totals, and anchors still number it, as GitHub does. Symlinks are
+never followed and caches are excluded; nothing is written. A file
+that cannot be read as UTF-8 is reported as an error on that file
+without stopping the rest. Exit code: 0 when every file read cleanly,
+1 on a read error or a bad `PATH`/`--max-depth`; `--json` emits
+`{path, kind, max_depth, summary, files}` with nested sections
+(level, text, anchor, line range, own/total words, children).
+
+### Extract fenced code blocks
+
+```bash
+skillpack codeblocks skills/my-skill            # every Markdown file in a skill
+skillpack codeblocks ./skills                   # every skill in a library
+skillpack codeblocks skills/my-skill/SKILL.md   # one Markdown file
+skillpack codeblocks ./skills --lang python     # one language only
+skillpack codeblocks ./skills --json            # machine-readable report
+skillpack codeblocks ./skills -o blocks.txt     # write the report to a file
+# skills/my-skill (skill): 1 file(s), 1 code block(s), 2 line(s), 15 byte(s)
+# SKILL.md — 1 code block(s)
+#   lines 9-12, python, 2 line(s), 15 byte(s)
+#   ```python
+#   x = 1
+#   print(x)
+#   ```
+```
+
+`codeblocks` is the other side of `outline`: instead of ignoring
+fenced code, it extracts every fenced block (`` ``` `` or `~~~`) from
+every Markdown file under a skill folder or library (or one single
+`.md` file), with its source file, line range, language (the first
+word of the info string; the whole info string is kept too), line and
+byte counts, and the code itself. `--lang LANG` keeps only that
+language, case-insensitively (`--lang ""` keeps only unlabeled
+blocks). Fence rules follow CommonMark: a closing fence uses the same
+character, is at least as long as the opening one, and carries no
+info string, so a block can contain shorter fences; a block never
+closed runs to the end of the file and is flagged `unclosed` rather
+than dropped. Indented (four-space) code blocks are not extracted,
+and frontmatter is skipped. Symlinks are never followed and caches
+are excluded. A file that cannot be read as UTF-8 is reported as an
+error on that file without stopping the rest. Without `-o` nothing is
+written; `-o FILE` writes the report (or the `--json` report)
+atomically — temporary file, then rename, keeping an existing file's
+permissions, refusing a symlinked destination — and prints a one-line
+summary. Exit code: 0 when every file read cleanly, 1 on a read error
+or a bad `PATH`; `--json` emits `{path, kind, lang, summary, files}`
+with each block's source, line range, language, info, line/byte
+counts, closed flag, and content.
+
 ### Show one installed skill
 
 ```bash
@@ -1299,7 +1396,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_changelog, build_readme, build_skill_index, format_skills, generate_toc, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_catalog, build_changelog, build_codeblocks, build_readme, build_skill_index, format_skills, generate_toc, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1339,6 +1436,8 @@ readmes = write_readme("~/.config/skills")  # a README.md in every skill folder
 formatted = format_skills("~/.config/skills", write=False)  # frontmatter canonical?
 print(formatted.any_changes, formatted.summary)
 toc = generate_toc("skills/my-skill")  # Markdown TOC from SKILL.md headings
+blocks = build_codeblocks("./skills", lang="python")  # every Python block
+print(blocks.summary, blocks.blocks[0].content)
 print(toc.skills[0].markdown)
 print(readmes.summary)  # written/skipped/invalid counts
 print(dupes.summary, dupes.groups)

@@ -13,6 +13,7 @@ from .bump import BUMP_PARTS, bump_skills
 from .bundle import export_bundle, import_bundle
 from .catalog import build_catalog
 from .changelog import build_changelog
+from .codeblocks import build_codeblocks, render_codeblocks, write_codeblocks
 from .completion import SUPPORTED_SHELLS, generate_completion
 from .config import default_skills_dir, load_config, set_skills_dir
 from .core import SkillpackError, init_skill, list_skills, remove_skill
@@ -26,7 +27,9 @@ from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
 from .index import build_skill_index
 from .lint import lint_skills
+from .links import check_links, render_links
 from .lockfile import forget_install, read_lock
+from .outline import DEFAULT_OUTLINE_MAX_DEPTH, build_outline, render_outline
 from .outdated import check_outdated
 from .pack import archive_sha256, inspect_archive, pack_skill
 from .pin import list_pins, pin_skills, unpin_skills
@@ -1124,6 +1127,80 @@ def _cmd_tree(args: argparse.Namespace) -> int:
     return 1 if report.summary["invalid"] else 0
 
 
+def _cmd_links(args: argparse.Namespace) -> int:
+    """Inventory/check Markdown links in a skill or library.
+
+    Internal relative links must exist, #anchors must match a heading
+    (GitHub slug rules, duplicates suffixed), external links are
+    listed but never fetched. Code fences/spans are skipped,
+    reference-style links resolved, symlinks not followed. Exit 1
+    when any link is broken or a broken anchor (or with --strict,
+    also when external links are present); nothing is written.
+    """
+    report = check_links(args.path)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_links(report), end="")
+    summary = report.summary
+    bad = summary["broken"] + summary["broken-anchor"]
+    if args.strict:
+        bad += summary["external"]
+    return 1 if bad else 0
+
+
+def _cmd_outline(args: argparse.Namespace) -> int:
+    """Outline headings and section word counts.
+
+    PATH is a single Markdown file, one skill folder, or a library
+    directory; every Markdown file under a folder is outlined.
+    Headings nest as a tree with GitHub anchors (duplicates
+    suffixed) and own/total word counts per section; frontmatter,
+    fenced code, and reference definitions do not count.
+    --max-depth N (1-6, default 6) limits listed headings, hidden
+    deeper words still roll into ancestor totals. Symlinks are
+    never followed, caches excluded, nothing written. Exit 1 when
+    a file cannot be read or PATH/--max-depth is bad.
+    """
+    report = build_outline(args.path, max_depth=args.max_depth)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_outline(report), end="")
+    return 1 if report.summary["errors"] else 0
+
+
+def _cmd_codeblocks(args: argparse.Namespace) -> int:
+    """Extract fenced code blocks from Markdown.
+
+    PATH is a single Markdown file, one skill folder, or a library
+    directory; every Markdown file under a folder is scanned. Each
+    block reports its source file, line range, language (first word
+    of the info string), line/byte counts, and the code itself;
+    --lang LANG keeps only that language (case-insensitive,
+    --lang "" only unlabeled). Unclosed fences run to end of file
+    and are flagged. Symlinks are never followed, caches excluded.
+    Without -o the report goes to stdout and nothing is written;
+    -o writes it (or the --json report) atomically and prints a
+    one-line summary. Exit 1 when a file cannot be read or PATH
+    is bad.
+    """
+    report = build_codeblocks(args.path, lang=args.lang)
+    if args.output:
+        destination = write_codeblocks(report, args.output,
+                                       as_json=args.json)
+        summary = report.summary
+        print(f"codeblocks: {summary['blocks']} code block(s) in "
+              f"{summary['files']} file(s), {summary['lines']} "
+              f"line(s), {summary['bytes']} byte(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_codeblocks(report), end="")
+    return 1 if report.summary["errors"] else 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1782,7 +1859,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, generate a table of contents, render a paste-ready prompt, draw a skills tree, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2305,6 +2382,62 @@ def build_parser() -> argparse.ArgumentParser:
     p_tree.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_tree.set_defaults(func=_cmd_tree)
+
+    p_links = sub.add_parser(
+        "links",
+        help="inventory and check Markdown links in a skill or "
+             "library (internal, anchors, external; no fetching)")
+    p_links.add_argument(
+        "path", nargs="?", default=".", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders (default: current "
+             "directory)")
+    p_links.add_argument(
+        "--strict", action="store_true",
+        help="also fail when external links are present")
+    p_links.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_links.set_defaults(func=_cmd_links)
+
+    p_outline = sub.add_parser(
+        "outline",
+        help="outline headings of a Markdown file, skill, or library "
+             "as a tree with GitHub anchors and per-section word "
+             "counts (own and including subsections)")
+    p_outline.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_outline.add_argument(
+        "--max-depth", type=int, default=DEFAULT_OUTLINE_MAX_DEPTH,
+        metavar="N",
+        help="deepest heading level to list, 1-6 (default: "
+             f"{DEFAULT_OUTLINE_MAX_DEPTH}; deeper words still count "
+             "in ancestor totals)")
+    p_outline.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_outline.set_defaults(func=_cmd_outline)
+
+    p_codeblocks = sub.add_parser(
+        "codeblocks",
+        help="extract fenced code blocks from a Markdown file, "
+             "skill, or library, with source file, line range, "
+             "language, and size for each block")
+    p_codeblocks.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_codeblocks.add_argument(
+        "--lang", metavar="LANG", default=None,
+        help="only blocks in this language, case-insensitive "
+             "(--lang '' for unlabeled blocks only)")
+    p_codeblocks.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created)")
+    p_codeblocks.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_codeblocks.set_defaults(func=_cmd_codeblocks)
 
     p_remove = sub.add_parser(
         "remove",

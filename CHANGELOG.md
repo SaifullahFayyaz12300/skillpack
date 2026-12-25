@@ -4,6 +4,85 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0] - 2026-12-25
+
+### Added
+
+- `skillpack codeblocks PATH [--lang LANG] [--json] [-o FILE]`:
+  extract every fenced code block (`` ``` `` or `~~~`) from a single
+  Markdown file, one skill folder, or a whole library directory —
+  every Markdown file under a folder. Each block reports its source
+  file, line range (opening to closing fence), language (first word
+  of the info string, whole info string kept too), content line and
+  UTF-8 byte counts, and the code itself. `--lang LANG` keeps only
+  that language, case-insensitively (`--lang ""` only unlabeled
+  blocks). CommonMark fence rules as in `outline`: closing fence
+  same character, at least as long, no info string, so blocks may
+  contain shorter fences; backtick info strings may not contain
+  backticks; opening indentation is stripped from content; an
+  unclosed fence runs to end of file flagged `closed: false`.
+  Indented code blocks are not extracted and frontmatter is
+  skipped. Symlinks are never followed, caches excluded. A file
+  that is not valid UTF-8 is an error on that file only; a missing
+  path, non-Markdown file, or library with no skill folders fails
+  the command. Without `-o` nothing is written; `-o FILE` writes
+  the text (or `--json`) report atomically (temporary file then
+  rename, existing permissions kept, symlinked destination
+  refused, parent folders created) with a one-line summary. Exit
+  0 when every file read cleanly, 1 otherwise. `--json` emits
+  `{path, kind, lang, summary, files}`; the summary counts blocks,
+  lines, bytes, blocks per language, unclosed blocks, and errors.
+  Library API: `build_codeblocks`, `extract_codeblocks`,
+  `render_codeblocks`, `write_codeblocks`, `CodeBlocksReport`,
+  `CodeBlocksFile`, `CodeBlock`. Shell completion picks the
+  command up from the parser. 16 new tests.
+
+## [0.41.0] - 2026-12-25
+
+### Added
+
+- `skillpack outline PATH [--max-depth N] [--json]`: outline the
+  heading structure of a single Markdown file, one skill folder, or
+  a whole library directory — every Markdown file under a folder,
+  each file's headings (ATX plus single-line Setext) nested as a
+  tree with GitHub anchors including duplicate-heading suffixes.
+  Every section reports own words (directly under the heading) and
+  total words (including subsections), with line ranges; words
+  before the first heading are the preamble. Frontmatter, fenced
+  code blocks (a `#` inside one is not a heading, and code words do
+  not count), HTML comments/tags, and reference-link definitions
+  are excluded; links and images count by their label text.
+  `--max-depth N` (1–6, default 6) limits listed headings while
+  hidden deeper words still roll into ancestor totals and anchors
+  still number hidden headings. Symlinks are never followed,
+  caches excluded, nothing written. A file that is not valid UTF-8
+  is an error on that file only; a missing path, non-Markdown file,
+  library with no skill folders, or bad `--max-depth` fails the
+  command. Exit 0 when every file read cleanly, 1 otherwise.
+  `--json` emits `{path, kind, max_depth, summary, files}` with
+  nested sections. Library API: `build_outline`, `parse_outline`,
+  `render_outline`, `OutlineReport`, `OutlineFile`,
+  `OutlineSection`, `DEFAULT_OUTLINE_MAX_DEPTH`. Shell completion
+  picks the command up from the parser. 15 new tests.
+
+## [0.40.0] - 2026-12-24
+
+### Added
+
+- `skillpack links [PATH] [--strict] [--json]`: inventory and check
+  every Markdown link in a skill folder or library directory.
+  Relative links must exist (`internal`/`broken`), `#anchors` are
+  checked against the target file's headings with GitHub slug rules
+  including duplicate-heading suffixes (`anchor`/`broken-anchor`),
+  external links are listed but never fetched. Code fences/spans
+  skipped, reference-style and shortcut links resolved, images
+  counted, symlinks never followed, caches skipped, nothing
+  written. Exit 1 on any broken link/anchor, `--strict` also fails
+  on external links. Library API: `check_links`, `render_links`,
+  `LinksReport`, `LinkEntry`. 7 new tests; dogfood on a 45-skill
+  library found 577 internal links and caught a genuinely missing
+  template file mid-authoring.
+
 ## [0.39.0] - 2026-12-24
 
 ### Added
