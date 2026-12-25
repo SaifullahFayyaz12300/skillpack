@@ -4,6 +4,36 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.44.0] - 2026-12-25
+
+### Added
+
+- `skillpack dupfiles [PATH] [--strict] [--json]`: find duplicate
+  file contents across a skill folder or library directory (default:
+  current directory), the file-level counterpart to `duplicates`
+  (which judges whole skills). Every regular file is grouped by
+  byte-identical content — files are grouped by size first and only
+  same-size files are hashed (SHA-256, streamed), so unique-size
+  files are never read — and each group reports its paths, size per
+  copy, copy and redundant-copy counts, and wasted bytes. Empty
+  files group together with zero waste; hard links to one inode are
+  listed as copies but waste nothing (waste counts distinct
+  inodes). Groups sort by wasted bytes, then size, then first path.
+  Symlinks are never followed (a symlinked `PATH` is refused,
+  symlinked files/folders inside are skipped and counted), caches
+  (`__pycache__`, `.git`, `.pytest_cache`, `.mypy_cache`,
+  `.ruff_cache`, `.DS_Store`, `Thumbs.db`, `.pyc`/`.pyo`) are
+  excluded, and non-regular files are never opened. A file that
+  cannot be read, or whose size changes while hashing, is an error
+  on that file only; a missing path, a plain file, a directory that
+  is neither a skill nor a library, or a folder with no files to
+  scan fails the command. Read-only. Exit 0 normally, 1 on a read
+  error or bad `PATH`, and `--strict` also exits 1 when any
+  duplicate group is found (CI). `--json` emits `{path, kind,
+  summary, groups, errors}`. Library API: `find_duplicate_files`,
+  `render_dupfiles`, `DupFilesReport`, `DuplicateFileGroup`. Shell
+  completion picks the command up from the parser. 17 new tests.
+
 ## [0.43.0] - 2026-12-25
 
 ### Added

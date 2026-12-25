@@ -21,6 +21,7 @@ from .coverage import library_coverage
 from .diff import diff_skills
 from .doctor import doctor
 from .duplicates import DEFAULT_THRESHOLD, find_duplicates
+from .dupfiles import find_duplicate_files, render_dupfiles
 from .fmt import format_skills
 from .freeze import freeze_library, restore_freeze, write_freeze
 from .frontmatter_cmd import (edit_frontmatter, parse_frontmatter_value,
@@ -1203,6 +1204,27 @@ def _cmd_codeblocks(args: argparse.Namespace) -> int:
     return 1 if report.summary["errors"] else 0
 
 
+def _cmd_dupfiles(args: argparse.Namespace) -> int:
+    """Find duplicate file contents in a skill or library.
+
+    Every regular file under PATH (default: current directory) is
+    grouped by identical content: same-size files are hashed
+    (SHA-256), groups report copies, size, and wasted bytes (hard
+    links waste nothing). Symlinks are never followed, caches
+    excluded, nothing written. Exit 1 when a file cannot be read
+    or PATH is bad; --strict also exits 1 when any duplicate
+    group is found, for CI.
+    """
+    report = find_duplicate_files(args.path)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_dupfiles(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_duplicates else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -1905,7 +1927,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2484,6 +2506,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_codeblocks.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_codeblocks.set_defaults(func=_cmd_codeblocks)
+
+
+    p_dupfiles = sub.add_parser(
+        "dupfiles",
+        help="find duplicate file contents in a skill or library "
+             "by content hash, with copies, sizes, and wasted bytes")
+    p_dupfiles.add_argument(
+        "path", nargs="?", default=".", metavar="PATH",
+        help="skill folder (contains SKILL.md) or library "
+             "directory of skill folders (default: current "
+             "directory)")
+    p_dupfiles.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any duplicate group is found (CI)")
+    p_dupfiles.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_dupfiles.set_defaults(func=_cmd_dupfiles)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

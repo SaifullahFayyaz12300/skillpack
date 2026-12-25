@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -1100,6 +1100,39 @@ summary. Exit code: 0 when every file read cleanly, 1 on a read error
 or a bad `PATH`; `--json` emits `{path, kind, lang, summary, files}`
 with each block's source, line range, language, info, line/byte
 counts, closed flag, and content.
+
+### Find duplicate file contents
+
+```bash
+skillpack dupfiles ./skills              # every skill in a library
+skillpack dupfiles skills/my-skill       # one skill folder
+skillpack dupfiles                       # current directory
+skillpack dupfiles ./skills --strict     # exit 1 if duplicates exist (CI)
+skillpack dupfiles ./skills --json       # machine-readable report
+# ./skills (library): 42 file(s) scanned, 1 duplicate group(s), 2 redundant cop(ies), 1024 wasted byte(s)
+#   512 byte(s) each, 3 copies, 1024 wasted byte(s), sha256:9f2c1ab4d5e6
+#     alpha/template.md
+#     beta/template.md
+#     gamma/template.md
+```
+
+`duplicates` judges whole skills against each other; `dupfiles` is the
+file-level counterpart — every regular file under a skill folder or
+library grouped by byte-identical content, so a template, image, or
+data file copied into several skills shows up as one group with the
+bytes the extra copies waste. Files are grouped by size first and only
+same-size files are hashed (SHA-256, streamed), so unique-size files
+are never read; empty files group together with zero wasted bytes,
+and hard links to one inode are listed as copies but waste nothing.
+Symlinks are never followed (a symlinked `PATH` is refused, symlinked
+files/folders inside are skipped and counted) and caches are
+excluded. A file that cannot be read is reported as an error without
+stopping the rest. Nothing is written or deleted. Exit code: 0
+normally, 1 on a read error or a bad `PATH`, and with `--strict` also
+1 when any duplicate group is found; `--json` emits
+`{path, kind, summary, groups, errors}` with each group's full
+SHA-256, size, copies, redundant copies, distinct inodes, wasted
+bytes, and paths.
 
 ### Show one installed skill
 
