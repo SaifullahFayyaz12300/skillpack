@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -841,6 +841,56 @@ formats. Exit code: 0 when every skill is canonical or was written, 1 on
 any error, or under `--check`/`--diff` when anything would change;
 `--json` emits `{path, kind, check, any_changes, summary, skills}`.
 
+### View and edit frontmatter fields
+
+```bash
+skillpack frontmatter skills/my-skill                       # show the parsed fields
+skillpack frontmatter skills/my-skill/SKILL.md              # the file itself works too
+skillpack frontmatter skills/my-skill --set author=Jane     # set one field
+skillpack frontmatter skills/my-skill --set 'tags=[video, captions]'
+skillpack frontmatter skills/my-skill --unset version --json
+# skills/my-skill/SKILL.md frontmatter: 4 field(s) (updated: unset version)
+#   name: my-skill
+#   description: ...
+#   tags: [video, captions]
+#   author: Jane
+```
+
+`show` describes a whole skill and `fmt` rewrites frontmatter into one
+canonical shape; `frontmatter` answers the small questions — what fields
+does this skill declare, and can I change one without opening an editor?
+With no `--set`/`--unset` it only reads: fields in file order (lists
+flow-style), plus the frontmatter validation errors and warnings
+`validate` would report, so a broken skill can be inspected before
+fixing it; exit 1 when validation errors exist.
+
+Edits are surgical, like `bump`: only the named fields' lines change.
+Other fields keep their spelling, quoting, and position, comments
+outside an edited field's block survive, and everything from the
+closing `---` onward — the body — is preserved byte for byte, line
+endings included. A new field is appended after the last existing one;
+setting a field replaces its line (and its `-` block-list items) with
+one canonical `key: value` line. Known fields (`name`, `description`,
+`version`, `author`, `tags`) and custom fields are both welcome — a
+custom field earns `validate`'s unknown-field warning, never a refusal.
+`--set KEY=VALUE` is repeatable, a value written `[a, b]` is a list,
+and `--unset KEY` removes a field.
+
+The result is validated before anything is written, with `validate`'s
+frontmatter rules: `name` present and matching the folder,
+`description` present and long enough, `tags` a list of non-empty
+tags, no list where a scalar belongs. An edit whose result would be
+invalid (`--unset name`, a too-short description) is refused with the
+reasons and the file is left untouched; warnings never block, and body
+problems (broken links) are `validate`'s job, so they never block a
+frontmatter fix either. Setting a field to the value it already has
+writes nothing. A missing path, a folder without `SKILL.md`, a
+symlinked path, folder, or `SKILL.md`, non-UTF-8 content, and
+frontmatter that does not parse are all refused; the write itself is
+atomic (temporary file, then rename, permissions kept). `--json` emits
+`{path, skill_file, fields, changed, set, unset, errors, warnings,
+note}`.
+
 ### Table of contents for SKILL.md
 
 ```bash
@@ -1396,7 +1446,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_changelog, build_codeblocks, build_readme, build_skill_index, format_skills, generate_toc, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_catalog, build_changelog, build_codeblocks, build_readme, build_skill_index, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 

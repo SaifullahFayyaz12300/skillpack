@@ -4,7 +4,7 @@ A skill is a folder containing a ``SKILL.md`` instruction file with YAML
 frontmatter (``name`` and ``description``, optional ``version``/
 ``author``/``tags``) plus optional supporting files.
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
-renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, generates a Markdown table of contents from SKILL.md headings,
+renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
 draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.42.0"
+__version__ = "0.43.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -44,6 +44,9 @@ from .fmt import FIELD_ORDER, FormatReport, SkillFormat, format_skill_text, form
 from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
 from .frontmatter import FrontmatterError, parse_frontmatter, text_field
+from .frontmatter_cmd import (FrontmatterReport, edit_frontmatter,
+                              parse_frontmatter_value, read_frontmatter,
+                              render_frontmatter)
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
 from .links import LinkEntry, LinksReport, check_links, render_links
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
@@ -124,6 +127,7 @@ __all__ = [
     "FileDiff",
     "FrontmatterChange",
     "FrontmatterError",
+    "FrontmatterReport",
     "GitHubSource",
     "GraphEdge",
     "GraphReport",
@@ -251,6 +255,10 @@ __all__ = [
     "preview_install",
     "prune_library",
     "parse_frontmatter",
+    "parse_frontmatter_value",
+    "read_frontmatter",
+    "edit_frontmatter",
+    "render_frontmatter",
     "parse_outline",
     "text_field",
     "pin_skill",

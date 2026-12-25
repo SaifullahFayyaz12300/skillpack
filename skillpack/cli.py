@@ -23,6 +23,8 @@ from .doctor import doctor
 from .duplicates import DEFAULT_THRESHOLD, find_duplicates
 from .fmt import format_skills
 from .freeze import freeze_library, restore_freeze, write_freeze
+from .frontmatter_cmd import (edit_frontmatter, parse_frontmatter_value,
+                              read_frontmatter, render_frontmatter)
 from .github import FIND_SORTS, find_skills
 from .graph import skill_graph
 from .index import build_skill_index
@@ -1201,6 +1203,50 @@ def _cmd_codeblocks(args: argparse.Namespace) -> int:
     return 1 if report.summary["errors"] else 0
 
 
+def _cmd_frontmatter(args: argparse.Namespace) -> int:
+    """View or edit one skill's SKILL.md frontmatter.
+
+    PATH is a skill folder or its SKILL.md file. With no
+    --set/--unset the parsed fields are shown in file order,
+    with the frontmatter validation errors/warnings validate
+    would report. --set KEY=VALUE (repeatable; VALUE written
+    [a, b] is a list) and --unset KEY (repeatable) edit
+    surgically: only the named fields' lines change, other
+    fields, comments, and the body survive byte for byte, and
+    the write is atomic. Known and custom fields are both
+    allowed (custom fields warn, as in validate). The result
+    is validated before writing — an edit that would leave
+    the frontmatter invalid is refused, file untouched.
+    Symlinks, a missing path, and unparseable frontmatter are
+    refused. Exit 1 on refusal or when the viewed frontmatter
+    has validation errors, 0 otherwise.
+    """
+    if args.set or args.unset:
+        set_values: dict[str, str | list[str]] = {}
+        for assignment in args.set:
+            key, separator, raw = assignment.partition("=")
+            if not separator:
+                raise SkillpackError(
+                    f"--set {assignment!r} is not KEY=VALUE — "
+                    "e.g. --set author=Jane or "
+                    "--set 'tags=[video, captions]'")
+            key = key.strip()
+            if key in set_values:
+                raise SkillpackError(
+                    f"field {key!r} is set twice — pass it once "
+                    "with its final value")
+            set_values[key] = parse_frontmatter_value(raw)
+        report = edit_frontmatter(args.path, set_values,
+                                  unset_keys=args.unset)
+    else:
+        report = read_frontmatter(args.path)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_frontmatter(report), end="")
+    return 1 if report.errors else 0
+
+
 def _cmd_remove(args: argparse.Namespace) -> int:
     """Remove installed skills and forget their lockfile entries.
 
@@ -1859,7 +1905,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2438,6 +2484,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_codeblocks.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_codeblocks.set_defaults(func=_cmd_codeblocks)
+
+    p_frontmatter = sub.add_parser(
+        "frontmatter",
+        help="view one skill's SKILL.md frontmatter fields, or "
+             "edit them with --set/--unset (validated before "
+             "writing, body preserved byte for byte)")
+    p_frontmatter.add_argument(
+        "path", metavar="PATH",
+        help="skill folder (contains SKILL.md) or its SKILL.md file")
+    p_frontmatter.add_argument(
+        "--set", action="append", default=[], metavar="KEY=VALUE",
+        help="set a frontmatter field (repeatable); VALUE "
+             "written [a, b] is a list, e.g. "
+             "--set 'tags=[video, captions]'")
+    p_frontmatter.add_argument(
+        "--unset", action="append", default=[], metavar="KEY",
+        help="remove a frontmatter field (repeatable)")
+    p_frontmatter.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_frontmatter.set_defaults(func=_cmd_frontmatter)
 
     p_remove = sub.add_parser(
         "remove",

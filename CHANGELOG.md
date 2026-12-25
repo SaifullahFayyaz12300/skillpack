@@ -4,6 +4,45 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.0] - 2026-12-25
+
+### Added
+
+- `skillpack frontmatter PATH [--set KEY=VALUE ...] [--unset KEY ...]
+  [--json]`: view one skill's `SKILL.md` frontmatter, or edit it
+  safely. `PATH` is a skill folder or its `SKILL.md` file. With no
+  edits it prints the parsed fields in file order (lists flow-style)
+  plus the frontmatter validation errors and warnings `validate`
+  would report — a broken skill can be inspected before fixing it —
+  and exits 1 when validation errors exist. `--set KEY=VALUE`
+  (repeatable; a value written `[a, b]` is a list, anything else a
+  scalar) and `--unset KEY` (repeatable) edit surgically, like
+  `bump`: only the named fields' lines change, other fields keep
+  their spelling, quoting, and position, comments outside an edited
+  field's block survive, a new field is appended after the last
+  existing one, and everything from the closing `---` onward — the
+  body — is preserved byte for byte, line endings included. Known
+  fields (`name`, `description`, `version`, `author`, `tags`) and
+  custom fields are both allowed; a custom field earns `validate`'s
+  unknown-field warning, never a refusal. The result is validated
+  before writing with `validate`'s frontmatter rules (`name`
+  present and matching the folder, `description` present and long
+  enough, `tags` a list of non-empty tags, no list where a scalar
+  belongs): an edit whose result would be invalid is refused with
+  the reasons and the file is left untouched, while warnings never
+  block and body problems (broken links) stay `validate`'s job.
+  Setting a field to its current value writes nothing. A missing
+  path, a folder without `SKILL.md`, a file not named `SKILL.md`, a
+  symlinked path/folder/`SKILL.md`, non-UTF-8 content, unparseable
+  frontmatter, a bad key or multi-line value, setting and unsetting
+  one key, and unsetting a field that is not there are all refused;
+  the write is atomic (temporary file then rename, permissions
+  kept). `--json` emits `{path, skill_file, fields, changed, set,
+  unset, errors, warnings, note}`. Library API: `read_frontmatter`,
+  `edit_frontmatter`, `render_frontmatter`,
+  `parse_frontmatter_value`, `FrontmatterReport`. Shell completion
+  picks the command up from the parser. 25 new tests.
+
 ## [0.42.0] - 2026-12-25
 
 ### Added
