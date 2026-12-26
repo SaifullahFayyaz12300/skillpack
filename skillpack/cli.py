@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .anchors import build_anchors, render_anchors, write_anchors
 from .audit import audit
 from .bump import BUMP_PARTS, bump_skills
 from .bundle import export_bundle, import_bundle
@@ -1328,6 +1329,46 @@ def _cmd_todos(args: argparse.Namespace) -> int:
     if report.summary["errors"]:
         return 1
     return 1 if args.strict and report.any_actionable else 0
+
+
+def _cmd_anchors(args: argparse.Namespace) -> int:
+    """Verify internal #anchor links in PATH against its headings.
+
+    Every fragment link in every Markdown file under PATH (a
+    single Markdown file, one skill folder, or a library
+    directory) is checked against the target file's headings
+    using GitHub slug rules, duplicate headings suffixed -1/-2
+    and reported; inline, reference-style, and HTML <a href>
+    spellings all count, explicit HTML id/name anchors are valid
+    targets, and cross-file links to other Markdown files are
+    checked against those files. Frontmatter, fenced code, code
+    spans, and HTML comments are skipped; external, site-root,
+    non-Markdown, image, and footnote links are ignored.
+    Symlinks are never followed, caches excluded. Without -o
+    nothing is written; -o FILE writes the text (or --json)
+    report atomically and refuses to overwrite a scanned source
+    file. Exit 1 when a file cannot be read or PATH is bad;
+    --strict also exits 1 when any issue exists (broken anchor,
+    duplicate heading, empty fragment, missing target file,
+    unresolved reference), for CI.
+    """
+    report = build_anchors(args.path)
+    if args.output:
+        destination = write_anchors(report, args.output,
+                                    as_json=args.json)
+        summary = report.summary
+        print(f"anchors: {summary['links']} anchor link(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['broken']} broken, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_anchors(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
 
 
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
@@ -2690,6 +2731,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_todos.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_todos.set_defaults(func=_cmd_todos)
+
+    p_anchors = sub.add_parser(
+        "anchors",
+        help="verify internal #anchor links in a Markdown file, "
+             "skill, or library against actual headings (GitHub "
+             "slug rules, duplicate headings reported)")
+    p_anchors.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_anchors.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any anchor issue exists (CI)")
+    p_anchors.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_anchors.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_anchors.set_defaults(func=_cmd_anchors)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,8 +18,12 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.47.0"
+__version__ = "0.48.0"
 
+from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
+                      AnchorsFile, AnchorsReport, ExplicitAnchor,
+                      build_anchors, extract_anchors,
+                      render_anchors, write_anchors)
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
                       build_catalog, render_catalog, write_catalog)
@@ -98,6 +102,11 @@ from .verify import (VerifyEntry, VerifyPathResult, VerifyPathsReport,
 
 __all__ = [
     "ACTIONABLE_KINDS",
+    "AnchorHeading",
+    "AnchorIssue",
+    "AnchorLink",
+    "AnchorsFile",
+    "AnchorsReport",
     "ArchiveInfo",
     "AuditReport",
     "BrokenReference",
@@ -132,6 +141,7 @@ __all__ = [
     "DuplicatePair",
     "DuplicateReport",
     "ExportResult",
+    "ExplicitAnchor",
     "FIELD_ORDER",
     "FormatReport",
     "FIND_SORTS",
@@ -226,6 +236,7 @@ __all__ = [
     "bump_skills",
     "bump_version",
     "audit",
+    "build_anchors",
     "build_catalog",
     "build_codeblocks",
     "build_changelog",
@@ -247,6 +258,7 @@ __all__ = [
     "find_duplicate_files",
     "find_duplicates",
     "export_bundle",
+    "extract_anchors",
     "extract_codeblocks",
     "extract_images",
     "inspect_archive",
@@ -275,6 +287,7 @@ __all__ = [
     "rename_skill",
     "registry_path",
     "related_skills",
+    "render_anchors",
     "render_images",
     "render_links",
     "render_outline",
@@ -323,6 +336,7 @@ __all__ = [
     "restore_freeze",
     "verify_library",
     "verify_paths",
+    "write_anchors",
     "write_catalog",
     "write_codeblocks",
     "write_changelog",

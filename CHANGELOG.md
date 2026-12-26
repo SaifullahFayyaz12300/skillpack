@@ -4,6 +4,60 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.0] - 2026-12-26
+
+### Added
+
+- `skillpack anchors PATH [--strict] [--json] [-o FILE]`: verify
+  every internal `#heading-slug` anchor link in a single Markdown
+  file, one skill folder, or a whole library directory — every
+  Markdown file under a folder — against the headings it should
+  land on. `links` inventories every link as one list; `anchors`
+  is the close look at the fragment links alone. Headings are ATX
+  plus single-line Setext, inline formatting reduced to plain
+  text, with GitHub slug rules exactly as in `toc` (lowercase,
+  punctuation stripped, hyphens/underscores kept, spaces become
+  hyphens, a repeated slug suffixed `-1`/`-2` in document order
+  counting every heading). Repeated slugs are reported as
+  duplicate headings (`#workflow` lands on the first twin), and a
+  pure-punctuation heading that slugs to the empty string is
+  reported as unanchorable. Inline (`[text](#slug)`,
+  `[text](other.md#slug)`, `<target>` form and titles),
+  reference-style (`[text][label]`, collapsed, shortcut; first
+  definition wins), and HTML `<a href="#slug">` spellings are all
+  checked; explicit HTML `id`/`name` anchors are inventoried and
+  count as valid targets; cross-file links (URL-decoded, query
+  ignored) are checked against the target file's headings whether
+  or not it is in the scanned tree. Fragment matching is
+  case-sensitive, as in a browser, a broken fragment carries a
+  did-you-mean suggestion when a close anchor exists, and each
+  heading counts the checked links landing on it. Issues, with
+  line numbers: broken fragments, duplicate/unanchorable
+  headings, bare `#` links, missing, unreadable, or
+  symlink-reached target files, unresolved references, and
+  duplicate reference definitions; `--strict` exits 1 on any
+  issue (CI). External, site-root absolute, non-Markdown, image,
+  and footnote links are ignored; frontmatter, fenced code,
+  inline code spans, and HTML comments are skipped, and an
+  escaped `\[` is literal text. Symlinks are never followed,
+  caches excluded. A file that is not valid UTF-8 is an error on
+  that file only; a missing path, non-Markdown file, or library
+  with no skill folders fails the command. Without `-o` nothing
+  is written; `-o FILE` writes the text (or `--json`) report
+  atomically (temporary file then rename, existing permissions
+  kept, parent folders created) with a one-line summary, refusing
+  a symlinked destination and refusing to overwrite any scanned
+  source file. Exit 0 normally, 1 on a read error or bad `PATH`.
+  `--json` emits `{path, kind, summary, files}`; the summary
+  counts files, headings, duplicate headings, explicit anchors,
+  links by status and style, same-/cross-file links,
+  referenced/unreferenced headings, files with issues, issues,
+  and errors. Library API: `build_anchors`, `extract_anchors`,
+  `render_anchors`, `write_anchors`, `AnchorsReport`,
+  `AnchorsFile`, `AnchorHeading`, `AnchorLink`, `AnchorIssue`,
+  `ExplicitAnchor`. Shell completion picks the command up from
+  the parser. 29 new tests.
+
 ## [0.47.0] - 2026-12-26
 
 ### Added
