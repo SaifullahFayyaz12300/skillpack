@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -1134,6 +1134,85 @@ normally, 1 on a read error or a bad `PATH`, and with `--strict` also
 SHA-256, size, copies, redundant copies, distinct inodes, wasted
 bytes, and paths.
 
+### Extract Markdown tables
+
+```bash
+skillpack tables skills/my-skill            # every Markdown file in a skill
+skillpack tables ./skills                   # every skill in a library
+skillpack tables skills/my-skill/SKILL.md   # one Markdown file
+skillpack tables ./skills --strict          # exit 1 if any table is defective
+skillpack tables ./skills --json            # machine-readable report
+skillpack tables ./skills -o tables.txt     # write the report to a file
+# ./skills (library): 12 file(s), 3 table(s), 14 row(s), 0 issue(s)
+# alpha/SKILL.md — 1 table(s)
+#   lines 9-13, 2 column(s), 3 row(s), alignments: left, right
+#       | Option | Cost |
+#       | Fast | 10 |
+```
+
+Skills keep decision matrices and option lists in GitHub-flavoured
+Markdown tables; `tables` extracts every one from every Markdown file
+under a skill folder or library (or one single `.md` file) with its
+source file, line range, headers, column alignments (`left`/`center`/
+`right`/`none`), and body rows as data. Leading/trailing pipes are
+optional; an escaped pipe (`\|`) and a pipe inside a backtick code
+span are cell text, not delimiters; frontmatter and fenced code blocks
+are skipped, so a table shown as an example is not data. Defects are
+reported, not dropped: a ragged row is padded with empty cells or
+truncated to the header width, a delimiter row of the wrong width is
+normalised the same way, and empty (past the corner column) or duplicate headers are flagged —
+each issue carries its line number, and `--strict` exits 1 when any
+issue exists, for CI. Symlinks are never followed and caches are
+excluded. A file that cannot be read as UTF-8 is reported as an error
+on that file without stopping the rest. Without `-o` nothing is
+written; `-o FILE` writes the report (or the `--json` report)
+atomically — temporary file, then rename, keeping an existing file's
+permissions, refusing a symlinked destination. Exit code: 0 normally,
+1 on a read error or a bad `PATH` (and with `--strict`, on any issue);
+`--json` emits `{path, kind, summary, files}` with each table's
+source, line range, headers, alignments, rows, and issues.
+
+### Extract Markdown image references
+
+```bash
+skillpack images skills/my-skill            # every Markdown file in a skill
+skillpack images ./skills                   # every skill in a library
+skillpack images skills/my-skill/SKILL.md   # one Markdown file
+skillpack images ./skills --strict          # exit 1 if any image is defective
+skillpack images ./skills --json            # machine-readable report
+skillpack images ./skills -o images.txt     # write the report to a file
+# ./skills (library): 12 file(s), 3 image(s), 2 local, 1 remote, 1 issue(s)
+# alpha/SKILL.md — 2 image(s)
+#   line 9: ![Flow diagram](img/flow.png) — local, 4213 byte(s)
+#   line 14: ![](https://example.com/banner.png) — remote
+#     issue line 14: alt text is empty
+```
+
+`links` inventories links and images together; `images` is the close
+look at the pictures alone. Every inline (`![alt](src "title")`,
+including `<src with spaces>`), reference-style (`![alt][label]`,
+collapsed, and shortcut when a definition exists; first definition
+wins), and HTML `<img>` reference in every Markdown file under a
+skill folder or library (or one single `.md` file) is extracted with
+alt text, source, title, and local/remote classification; frontmatter,
+fenced code, code spans, and HTML comments are skipped, and remote
+images are never fetched. Defects are reported with line numbers, not
+dropped: missing/empty/generic alt text, alt text that just repeats
+the file name, empty or unresolved sources, unsupported schemes,
+non-image `data:` URIs, broken local paths (resolved relative to the
+referencing file, URL-decoded), local paths that are folders or have
+a non-image extension, and images reached through a symlink — and
+`--strict` exits 1 when any issue exists, for CI. Symlinks are never
+followed and caches are excluded. A file that cannot be read as UTF-8
+is reported as an error on that file without stopping the rest.
+Without `-o` nothing is written; `-o FILE` writes the report (or the
+`--json` report) atomically — temporary file, then rename, keeping an
+existing file's permissions, refusing a symlinked destination. Exit
+code: 0 normally, 1 on a read error or a bad `PATH` (and with
+`--strict`, on any issue); `--json` emits `{path, kind, summary,
+files}` with each image's source, line, alt, src, title, style,
+kind, existence, size, and issues.
+
 ### Show one installed skill
 
 ```bash
@@ -1479,7 +1558,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_changelog, build_codeblocks, build_readme, build_skill_index, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_catalog, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1520,6 +1599,8 @@ formatted = format_skills("~/.config/skills", write=False)  # frontmatter canoni
 print(formatted.any_changes, formatted.summary)
 toc = generate_toc("skills/my-skill")  # Markdown TOC from SKILL.md headings
 blocks = build_codeblocks("./skills", lang="python")  # every Python block
+pictures = build_images("./skills")  # image refs + alt/broken-local checks
+print(pictures.summary, [i.src for i in pictures.images])
 print(blocks.summary, blocks.blocks[0].content)
 print(toc.skills[0].markdown)
 print(readmes.summary)  # written/skipped/invalid counts

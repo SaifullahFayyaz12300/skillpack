@@ -4,6 +4,83 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.46.0] - 2026-12-26
+
+### Added
+
+- `skillpack images PATH [--strict] [--json] [-o FILE]`: extract
+  every Markdown image reference from a single Markdown file, one
+  skill folder, or a whole library directory — every Markdown file
+  under a folder — with source file, line, alt text, source, title,
+  and local/remote/`data:`/other classification. Inline
+  (`![alt](src "title")`, including the `<src with spaces>` form),
+  reference-style (`![alt][label]`, collapsed `![alt][]`, shortcut
+  `![alt]`; the first definition of a label wins), and HTML
+  `<img src alt title>` spellings are all extracted; alt text may
+  contain nested brackets. Frontmatter, fenced code blocks, inline
+  code spans, and HTML comments are skipped, and remote images are
+  classified, never fetched. Defects are reported as issues with
+  line numbers instead of being dropped: missing alt attribute
+  (HTML), empty/whitespace, generic (`image`, `photo`, …), or
+  file-name-repeating alt text, empty/fragment-only sources,
+  unresolved references, duplicate reference definitions,
+  unsupported schemes, non-image `data:` URIs, and for local
+  sources (resolved relative to the referencing file, URL-decoded,
+  query/fragment ignored) paths that do not exist, are folders or
+  non-regular files, have a non-image extension, or are reached
+  through a symlink. Symlinks are never followed, caches excluded.
+  A file that is not valid UTF-8 is an error on that file only; a
+  missing path, non-Markdown file, or library with no skill folders
+  fails the command. Without `-o` nothing is written; `-o FILE`
+  writes the text (or `--json`) report atomically (temporary file
+  then rename, existing permissions kept, symlinked destination
+  refused, parent folders created) with a one-line summary. Exit 0
+  normally, 1 on a read error or bad `PATH`, and `--strict` also
+  exits 1 when any image has an issue (CI). `--json` emits
+  `{path, kind, summary, files}`; the summary counts files, images
+  by kind and style, missing alt, broken locals, unique sources,
+  local bytes, issues, and errors. Library API: `build_images`,
+  `extract_images`, `render_images`, `write_images`,
+  `ImagesReport`, `ImagesFile`, `MarkdownImage`, `ImageIssue`.
+  Shell completion picks the command up from the parser. 20 new
+  tests.
+
+## [0.45.0] - 2026-12-26
+
+### Added
+
+- `skillpack tables PATH [--strict] [--json] [-o FILE]`: extract
+  every GitHub-flavoured Markdown table from a single Markdown
+  file, one skill folder, or a whole library directory — every
+  Markdown file under a folder — with source file, line range,
+  headers, column alignments (`left`/`center`/`right`/`none`), and
+  body rows as data. Leading/trailing pipes are optional and up to
+  three leading spaces are allowed; an escaped pipe (`\|`) and a
+  pipe inside a matched backtick code span are cell text, not
+  delimiters, and cell text is otherwise kept as written.
+  Frontmatter and fenced code blocks are skipped. Defects are
+  reported as issues with line numbers instead of being dropped:
+  a ragged row is padded with empty cells or truncated to the
+  header width (`ragged_row`), a delimiter row whose cell count
+  differs from the header is normalised the same way
+  (`delimiter_mismatch`), and empty (past the corner column) or duplicate
+  (case-insensitive) headers are `empty_header` / `duplicate_header`. Symlinks are
+  never followed, caches excluded. A file that is not valid UTF-8
+  is an error on that file only; a missing path, non-Markdown
+  file, or library with no skill folders fails the command.
+  Without `-o` nothing is written; `-o FILE` writes the text (or
+  `--json`) report atomically (temporary file then rename,
+  existing permissions kept, symlinked destination refused, parent
+  folders created) with a one-line summary. Exit 0 normally, 1 on
+  a read error or bad `PATH`, and `--strict` also exits 1 when
+  any table has an issue (CI). `--json` emits `{path, kind,
+  summary, files}`; the summary counts files, tables, rows,
+  columns, cells, issues, and errors. Library API: `build_tables`,
+  `extract_tables`, `render_tables`, `write_tables`,
+  `TablesReport`, `TablesFile`, `MarkdownTable`, `TableIssue`.
+  Shell completion picks the command up from the parser. 18 new
+  tests.
+
 ## [0.44.0] - 2026-12-25
 
 ### Added

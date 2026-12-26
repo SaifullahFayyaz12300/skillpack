@@ -27,6 +27,7 @@ from .freeze import freeze_library, restore_freeze, write_freeze
 from .frontmatter_cmd import (edit_frontmatter, parse_frontmatter_value,
                               read_frontmatter, render_frontmatter)
 from .github import FIND_SORTS, find_skills
+from .images import build_images, render_images, write_images
 from .graph import skill_graph
 from .index import build_skill_index
 from .lint import lint_skills
@@ -45,6 +46,7 @@ from .related import DEFAULT_LIMIT, related_skills
 from .rename import rename_skill
 from .show import show_skill
 from .stats import library_stats
+from .tables import build_tables, render_tables, write_tables
 from .tags import library_tags
 from .toc import DEFAULT_TOC_MAX_DEPTH, generate_toc
 from .tree import build_tree, render_tree
@@ -1225,6 +1227,74 @@ def _cmd_dupfiles(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_duplicates else 0
 
 
+def _cmd_tables(args: argparse.Namespace) -> int:
+    """Extract Markdown tables from a file, skill, or library.
+
+    Every GitHub-flavoured table in every Markdown file under PATH
+    is extracted with headers, alignments, and body rows (escaped
+    and code-span pipes are cell text; frontmatter and fenced code
+    are skipped). Ragged rows are padded/truncated to the header
+    width, and that, a delimiter row of the wrong width, and
+    empty/duplicate headers are reported as issues. Symlinks are
+    never followed, caches excluded. Without -o nothing is
+    written; -o FILE writes the text (or --json) report
+    atomically. Exit 1 when a file cannot be read or PATH is bad;
+    --strict also exits 1 when any table has an issue, for CI.
+    """
+    report = build_tables(args.path)
+    if args.output:
+        destination = write_tables(report, args.output,
+                                   as_json=args.json)
+        summary = report.summary
+        print(f"tables: {summary['tables']} table(s) in "
+              f"{summary['files']} file(s), {summary['rows']} "
+              f"row(s), {summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_tables(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
+def _cmd_images(args: argparse.Namespace) -> int:
+    """Extract Markdown image references from a file, skill, or library.
+
+    Every inline, reference-style, and HTML <img> image in every
+    Markdown file under PATH is extracted with alt text, source,
+    title, and local/remote classification (frontmatter, fenced
+    code, code spans, and HTML comments are skipped; remote
+    images are never fetched). Missing/empty/generic alt text,
+    alt text repeating the file name, empty or unresolved
+    sources, unsupported schemes, broken local paths, local
+    paths that are not image files, and images reached through
+    a symlink are reported as issues. Symlinks are never
+    followed, caches excluded. Without -o nothing is written;
+    -o FILE writes the text (or --json) report atomically.
+    Exit 1 when a file cannot be read or PATH is bad; --strict
+    also exits 1 when any image has an issue, for CI.
+    """
+    report = build_images(args.path)
+    if args.output:
+        destination = write_images(report, args.output,
+                                   as_json=args.json)
+        summary = report.summary
+        print(f"images: {summary['images']} image(s) in "
+              f"{summary['files']} file(s), {summary['local']} "
+              f"local, {summary['remote']} remote, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_images(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -1927,7 +1997,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2523,6 +2593,47 @@ def build_parser() -> argparse.ArgumentParser:
     p_dupfiles.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_dupfiles.set_defaults(func=_cmd_dupfiles)
+
+    p_tables = sub.add_parser(
+        "tables",
+        help="extract Markdown tables from a Markdown file, "
+             "skill, or library, with headers, alignments, rows, "
+             "and defect issues (ragged rows, bad headers)")
+    p_tables.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_tables.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any table has an issue (CI)")
+    p_tables.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created)")
+    p_tables.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_tables.set_defaults(func=_cmd_tables)
+
+    p_images = sub.add_parser(
+        "images",
+        help="extract Markdown image references from a Markdown "
+             "file, skill, or library, with alt text, local/remote "
+             "classification, and defect issues (missing alt, "
+             "broken local paths)")
+    p_images.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_images.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any image has an issue (CI)")
+    p_images.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created)")
+    p_images.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_images.set_defaults(func=_cmd_images)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",
