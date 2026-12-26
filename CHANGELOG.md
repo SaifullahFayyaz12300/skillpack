@@ -4,6 +4,46 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.47.0] - 2026-12-26
+
+### Added
+
+- `skillpack todos PATH [--strict] [--json] [-o FILE]`: inventory
+  every `TODO`/`FIXME`/`XXX`/`HACK`/`NOTE` work marker in a single
+  Markdown file, one skill folder, or a whole library directory —
+  every Markdown file under a folder — with source file, line,
+  column, kind, optional owner (`TODO(alice): …`), the text that
+  follows the marker (up to the next marker on the line), and its
+  context. This is the dedicated inventory behind `lint`'s
+  placeholder warning, which stays as it is. Markers are uppercase
+  only, so ordinary prose ("note that …"), identifiers (`TODOS`,
+  `HACKED`, `my_TODO`), and an escaped `\TODO` do not match.
+  Nothing that can hold real unfinished work is skipped:
+  frontmatter (the scaffold `description: TODO: …`), fenced code
+  blocks, and HTML comments (`<!-- TODO: … -->`, including
+  multi-line comments) are scanned and tagged
+  `frontmatter`/`code`/`comment`, the rest `prose`; the one
+  exclusion is an inline code span in prose, where writing
+  `` `TODO` `` is a mention, not a work item. `TODO` and `FIXME`
+  are the actionable kinds: `--strict` exits 1 when any of them is
+  found (CI), while `XXX`/`HACK`/`NOTE` never fail it alone.
+  Symlinks are never followed, caches excluded. A file that is not
+  valid UTF-8 is an error on that file only; a missing path,
+  non-Markdown file, or library with no skill folders fails the
+  command. Without `-o` nothing is written; `-o FILE` writes the
+  text (or `--json`) report atomically (temporary file then
+  rename, existing permissions kept, parent folders created) with
+  a one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit 0 normally,
+  1 on a read error or bad `PATH`. `--json` emits
+  `{path, kind, summary, files}`; the summary counts files,
+  markers by kind and by context, actionable markers, files with
+  markers, and errors. Library API: `build_todos`,
+  `extract_todos`, `render_todos`, `write_todos`, `TodosReport`,
+  `TodosFile`, `TodoMarker`, `MARKER_KINDS`, `ACTIONABLE_KINDS`.
+  Shell completion picks the command up from the parser. 22 new
+  tests.
+
 ## [0.46.0] - 2026-12-26
 
 ### Added

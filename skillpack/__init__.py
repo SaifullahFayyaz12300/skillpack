@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.46.0"
+__version__ = "0.47.0"
 
 from .audit import AuditReport, SkillAudit, audit
 from .catalog import (DEFAULT_CATALOG_TITLE, CatalogEntry, CatalogReport,
@@ -86,6 +86,9 @@ from .tags import TagCount, TagReport, library_tags
 from .toc import (DEFAULT_TOC_MAX_DEPTH, TOC_END, TOC_START, SkillToc,
                   TocEntry, TocReport, extract_headings, generate_toc,
                   github_anchor, insert_toc, render_toc)
+from .todos import (ACTIONABLE_KINDS, MARKER_KINDS, TodoMarker,
+                    TodosFile, TodosReport, build_todos,
+                    extract_todos, render_todos, write_todos)
 from .tree import TreeNode, TreeReport, build_tree, render_tree
 from .update import UpdateReport, UpdateResult, update_skills
 from .validate import ValidationResult, validate_skill
@@ -94,6 +97,7 @@ from .verify import (VerifyEntry, VerifyPathResult, VerifyPathsReport,
 
 
 __all__ = [
+    "ACTIONABLE_KINDS",
     "ArchiveInfo",
     "AuditReport",
     "BrokenReference",
@@ -154,6 +158,7 @@ __all__ = [
     "LintResult",
     "LockEntry",
     "MarkdownImage",
+    "MARKER_KINDS",
     "MarkdownTable",
     "OutlineFile",
     "OutlineReport",
@@ -194,6 +199,9 @@ __all__ = [
     "SkillStats",
     "SkillToc",
     "TableIssue",
+    "TodoMarker",
+    "TodosFile",
+    "TodosReport",
     "TablesFile",
     "TablesReport",
     "TagCount",
@@ -227,6 +235,7 @@ __all__ = [
     "build_index",
     "build_outline",
     "build_tables",
+    "build_todos",
     "check_outdated",
     "check_links",
     "config_path",
@@ -300,11 +309,13 @@ __all__ = [
     "format_skills",
     "extract_headings",
     "extract_tables",
+    "extract_todos",
     "generate_toc",
     "github_anchor",
     "insert_toc",
     "render_skill_prompt",
     "render_tables",
+    "render_todos",
     "render_tree",
     "render_toc",
     "freeze_library",
@@ -318,6 +329,7 @@ __all__ = [
     "write_readme",
     "write_skill_index",
     "write_tables",
+    "write_todos",
     "write_freeze",
     "write_images",
     "write_index",

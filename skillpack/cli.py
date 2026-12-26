@@ -49,6 +49,7 @@ from .stats import library_stats
 from .tables import build_tables, render_tables, write_tables
 from .tags import library_tags
 from .toc import DEFAULT_TOC_MAX_DEPTH, generate_toc
+from .todos import build_todos, render_todos, write_todos
 from .tree import build_tree, render_tree
 from .update import install_from_source, update_skills
 from .validate import validate_skill
@@ -1295,6 +1296,40 @@ def _cmd_images(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_issues else 0
 
 
+def _cmd_todos(args: argparse.Namespace) -> int:
+    """Inventory TODO/FIXME/XXX/HACK/NOTE markers in PATH.
+
+    Every marker in every Markdown file under PATH (a single
+    Markdown file, one skill folder, or a library directory) is
+    listed with file, line, column, kind, optional owner, text,
+    and context (prose, fenced code, HTML comment, or
+    frontmatter — all scanned; inline code spans in prose are
+    mentions, not markers, and are skipped). Uppercase markers
+    only. Symlinks are never followed, caches excluded. Without
+    -o nothing is written; -o FILE writes the text (or --json)
+    report atomically and refuses to overwrite a scanned source
+    file. Exit 1 when a file cannot be read or PATH is bad;
+    --strict also exits 1 when any TODO or FIXME is found, for
+    CI (XXX/HACK/NOTE never fail it alone).
+    """
+    report = build_todos(args.path)
+    if args.output:
+        destination = write_todos(report, args.output,
+                                  as_json=args.json)
+        summary = report.summary
+        print(f"todos: {summary['markers']} marker(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['actionable']} actionable, "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_todos(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_actionable else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -1997,7 +2032,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2634,6 +2669,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_images.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_images.set_defaults(func=_cmd_images)
+
+    p_todos = sub.add_parser(
+        "todos",
+        help="inventory TODO/FIXME/XXX/HACK/NOTE markers in a "
+             "Markdown file, skill, or library, with file, line, "
+             "owner, text, and context")
+    p_todos.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_todos.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any TODO or FIXME marker is found (CI)")
+    p_todos.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_todos.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_todos.set_defaults(func=_cmd_todos)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

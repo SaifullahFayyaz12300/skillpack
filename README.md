@@ -1213,6 +1213,48 @@ code: 0 normally, 1 on a read error or a bad `PATH` (and with
 files}` with each image's source, line, alt, src, title, style,
 kind, existence, size, and issues.
 
+### Inventory work markers (TODO/FIXME/…)
+
+```bash
+skillpack todos skills/my-skill            # every Markdown file in a skill
+skillpack todos ./skills                   # every skill in a library
+skillpack todos skills/my-skill/SKILL.md   # one Markdown file
+skillpack todos ./skills --strict          # exit 1 if any TODO/FIXME remains
+skillpack todos ./skills --json            # machine-readable report
+skillpack todos ./skills -o todos.txt      # write the report to a file
+# ./skills (library): 12 file(s), 3 marker(s), 2 actionable, 0 error(s)
+# alpha/SKILL.md — 2 marker(s)
+#   alpha/SKILL.md:9: TODO (prose): write the worked example
+#   alpha/SKILL.md:14: FIXME(alice) (comment): the link below is stale
+```
+
+`lint` warns that placeholder text was left behind; `todos` is the
+dedicated inventory behind that warning. Every `TODO`, `FIXME`,
+`XXX`, `HACK`, and `NOTE` marker in every Markdown file under a
+skill folder or library (or one single `.md` file) is listed with
+its file, line, column, kind, optional owner (`TODO(alice): …`),
+the text that follows it, and its context. Markers are uppercase
+only, so ordinary prose ("note that …") and identifiers (`TODOS`,
+`my_TODO`) do not match, and several markers on one line are each
+listed. Nothing that can hold real unfinished work is skipped:
+frontmatter (the scaffold `description: TODO: …`), fenced code
+blocks, and HTML comments (`<!-- TODO: … -->`) are all scanned and
+tagged `frontmatter`/`code`/`comment`, the rest `prose`; the one
+exclusion is an inline code span in prose, where writing `` `TODO` ``
+is a mention, not a work item. `TODO` and `FIXME` are actionable:
+`--strict` exits 1 when any of them is found, for CI, while
+`XXX`/`HACK`/`NOTE` are reported but never fail it alone. Symlinks
+are never followed and caches are excluded. A file that cannot be
+read as UTF-8 is reported as an error on that file without stopping
+the rest. Without `-o` nothing is written; `-o FILE` writes the
+report (or the `--json` report) atomically — temporary file, then
+rename, keeping an existing file's permissions, refusing a
+symlinked destination and refusing to overwrite any scanned source
+file. Exit code: 0 normally, 1 on a read error or a bad `PATH` (and
+with `--strict`, on any `TODO`/`FIXME`); `--json` emits
+`{path, kind, summary, files}` with each marker's source, line,
+column, kind, text, owner, context, and actionable flag.
+
 ### Show one installed skill
 
 ```bash
@@ -1558,7 +1600,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_catalog, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_catalog, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1600,6 +1642,8 @@ print(formatted.any_changes, formatted.summary)
 toc = generate_toc("skills/my-skill")  # Markdown TOC from SKILL.md headings
 blocks = build_codeblocks("./skills", lang="python")  # every Python block
 pictures = build_images("./skills")  # image refs + alt/broken-local checks
+markers = build_todos("./skills")  # TODO/FIXME/XXX/HACK/NOTE inventory
+print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])
 print(pictures.summary, [i.src for i in pictures.images])
 print(blocks.summary, blocks.blocks[0].content)
 print(toc.skills[0].markdown)
