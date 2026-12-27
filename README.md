@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (relative, external, anchor-only, mailto, and other schemes, with broken-target and reference defects), outline headings with per-section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory Markdown footnotes and check every reference against its definition, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (relative, external, anchor-only, mailto, and other schemes, with broken-target and reference defects), outline headings with per-section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory Markdown footnotes and check every reference against its definition, inventory Markdown headings and check heading hierarchy for skipped levels, multiple h1s, and empty headings, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -1387,6 +1387,50 @@ suggestion), definitions (source, label, line range, text, words,
 reference count, rendered number, duplicate/used flags), and
 issues.
 
+### Check Markdown heading hierarchy
+
+```bash
+skillpack headings skills/my-skill            # every Markdown file in a skill
+skillpack headings ./skills                   # every skill in a library
+skillpack headings skills/my-skill/SKILL.md   # one Markdown file
+skillpack headings ./skills --strict          # exit 1 if any heading issue exists
+skillpack headings ./skills --json            # machine-readable report
+skillpack headings ./skills -o headings.txt   # write the report to a file
+# ./skills (library): 12 file(s), 40 heading(s), 12 h1(s), 1 skipped level(s), 1 multiple h1(s), 0 empty, 2 issue(s), 0 error(s)
+# alpha/SKILL.md — 4 heading(s), 2 issue(s)
+#   H1 'Alpha' (line 5, atx)
+#       H3 'Deep dive' (line 9, atx) [skipped level]
+#   H1 'Again' (line 15, setext) [multiple h1]
+```
+
+`toc` lists headings, `outline` measures the sections under
+them, and `anchors` checks links against them; `headings` checks
+the hierarchy itself. Every heading in every Markdown file under
+a skill folder or library (or one single `.md` file) is listed
+indented by level — ATX (`#` … `######`, closing hashes
+stripped) and single-line Setext (`===`/`---` underlines), inline
+formatting reduced to plain text, empty headings included.
+Issues cover deepening by more than one level from the previous
+heading (h1 straight to h3), a second or later h1 in one file,
+and an empty heading. Jumping back up any number of levels is
+fine, and the first heading sets the starting level, so a
+fragment file beginning at h2 is not faulted for it; hierarchy
+never nests across files. Frontmatter, fenced code blocks, and
+HTML comments are skipped. Symlinks are never followed and
+caches are excluded. A file that cannot be read as UTF-8 is
+reported as an error on that file without stopping the rest.
+Without `-o` nothing is written; `-o FILE` writes the report (or
+the `--json` report) atomically — temporary file, then rename,
+keeping an existing file's permissions, refusing a symlinked
+destination and refusing to overwrite any scanned source file.
+Exit code: 0 normally, 1 on a read error or a bad `PATH` (and
+with `--strict`, on any issue); `--json` emits `{path, kind,
+summary, files}` with each file's headings (source, line, level,
+text, ATX/Setext style, words, empty flag) and issues, the
+summary counting files, headings, empty headings, skipped
+levels, multiple h1s, files without headings, files with
+issues, issues, and errors, plus per-level and per-style counts.
+
 ### Show one installed skill
 
 ```bash
@@ -1732,7 +1776,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_catalog, build_footnotes, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_catalog, build_footnotes, build_headings, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1777,6 +1821,7 @@ pictures = build_images("./skills")  # image refs + alt/broken-local checks
 markers = build_todos("./skills")  # TODO/FIXME/XXX/HACK/NOTE inventory
 anchors = build_anchors("./skills")  # #fragment links vs actual headings
 notes = build_footnotes("./skills")  # footnote references vs definitions
+heading_report = build_headings("./skills")  # heading hierarchy health
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])

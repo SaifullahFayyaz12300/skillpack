@@ -4,6 +4,54 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.0] - 2026-12-27
+
+### Added
+
+- `skillpack headings PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown headings in a single `.md`/`.markdown`
+  file, one skill folder, or a library directory and checks the
+  heading hierarchy itself — the question `toc`, `outline`, and
+  `anchors` use headings for but never ask. Headings are ATX
+  (`#` … `######`, up to three spaces of indent, closing hashes
+  stripped) plus single-line Setext (`===`/`---` underlines),
+  with inline formatting reduced to plain text, and empty
+  headings (`##` with no text, closing hashes only, or text that
+  reduces to nothing) are inventoried too, where `anchors`/`toc`
+  pass over them. The text report indents each heading by level
+  so the hierarchy is visible. Defects are issues with line
+  numbers: deepening by more than one level from the previous
+  heading (h1 straight to h3, skipping h2), a second or later h1
+  in one file, and an empty heading. Jumping back up any number
+  of levels is fine — h4 straight back to h2 simply closes
+  sections — and the first heading in a file sets the starting
+  level, so a fragment file beginning at h2 is not faulted for
+  it; hierarchy is checked per file and never nests across
+  files. Frontmatter, fenced code blocks, and HTML comments are
+  skipped, so a heading shown as an example is not a heading.
+  Symlinks are never followed and caches are excluded; a file
+  that is not valid UTF-8 is an error on that file only, while a
+  missing path, non-Markdown file, symlinked `PATH`, or library
+  with no skill folders fails the command. Without `-o` nothing
+  is written; `-o FILE` writes the text (or `--json`) report
+  atomically (temporary file then rename, existing permissions
+  kept, parent folders created) with a one-line summary,
+  refusing a symlinked destination and refusing to overwrite any
+  scanned source file. Exit codes mirror the sibling commands:
+  0 normally, 1 on a read error or bad `PATH`, and `--strict`
+  exits 1 on any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file headings (source,
+  line, level, text, ATX/Setext style, words, empty flag) and
+  issues, the summary counting files, headings, empty headings,
+  skipped levels, multiple h1s, files without headings, files
+  with issues, issues, and errors, plus per-level (h1–h6) and
+  per-style (atx/setext) counts. Library API: `build_headings`,
+  `check_headings` (named so because `toc` already exports an
+  `extract_headings` for table-of-contents entries),
+  `render_headings`, `write_headings`, and the
+  `Heading`/`HeadingIssue`/`HeadingsFile`/`HeadingsReport`
+  types.
+
 ## [0.50.0] - 2026-12-27
 
 ### Added

@@ -29,6 +29,7 @@ from .freeze import freeze_library, restore_freeze, write_freeze
 from .frontmatter_cmd import (edit_frontmatter, parse_frontmatter_value,
                               read_frontmatter, render_frontmatter)
 from .github import FIND_SORTS, find_skills
+from .headings import build_headings, render_headings, write_headings
 from .images import build_images, render_images, write_images
 from .graph import skill_graph
 from .index import build_skill_index
@@ -1426,6 +1427,46 @@ def _cmd_footnotes(args: argparse.Namespace) -> int:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         print(render_footnotes(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
+def _cmd_headings(args: argparse.Namespace) -> int:
+    """Inventory Markdown headings in PATH and check hierarchy.
+
+    Every ATX and single-line Setext heading in every Markdown
+    file under PATH (a single Markdown file, one skill folder, or
+    a library directory) is listed indented by level, and the
+    hierarchy is checked per file: deepening by more than one
+    level from the previous heading (h1 straight to h3) is a
+    skipped level, a second h1 in one file is reported, and an
+    empty heading is reported; jumping back up any number of
+    levels is fine, and the first heading sets the starting
+    level. Frontmatter, fenced code, and HTML comments are
+    skipped. Symlinks are never followed, caches excluded.
+    Without -o nothing is written; -o FILE writes the text (or
+    --json) report atomically and refuses to overwrite a scanned
+    source file. Exit 1 when a file cannot be read or PATH is
+    bad; --strict also exits 1 when any issue exists (skipped
+    level, multiple h1, empty heading), for CI.
+    """
+    report = build_headings(args.path)
+    if args.output:
+        destination = write_headings(report, args.output,
+                                     as_json=args.json)
+        summary = report.summary
+        print(f"headings: {summary['headings']} heading(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['skipped_levels']} skipped level(s), "
+              f"{summary['multiple_h1']} multiple h1(s), "
+              f"{summary['empty_headings']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_headings(report), end="")
     if report.summary["errors"]:
         return 1
     return 1 if args.strict and report.any_issues else 0
@@ -2841,6 +2882,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_footnotes.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_footnotes.set_defaults(func=_cmd_footnotes)
+
+    p_headings = sub.add_parser(
+        "headings",
+        help="inventory Markdown headings in a Markdown file, "
+             "skill, or library and check heading hierarchy "
+             "(skipped levels, multiple h1s, and empty headings "
+             "reported)")
+    p_headings.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_headings.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any heading issue exists (CI)")
+    p_headings.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_headings.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_headings.set_defaults(func=_cmd_headings)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

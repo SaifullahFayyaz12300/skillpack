@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.50.0"
+__version__ = "0.51.0"
 
 from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
                       AnchorsFile, AnchorsReport, ExplicitAnchor,
@@ -68,6 +68,10 @@ from .outline import (DEFAULT_OUTLINE_MAX_DEPTH, OutlineFile,
                       OutlineReport, OutlineSection, build_outline,
                       parse_outline, render_outline)
 from .outdated import OutdatedEntry, OutdatedReport, check_outdated
+from .headings import (Heading, HeadingIssue, HeadingsFile,
+                       HeadingsReport, build_headings,
+                       check_headings, render_headings,
+                       write_headings)
 from .github import FIND_SORTS, GitHubSource, RepoResult, find_skills, install_from_github, parse_github_source
 from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_graph
 from .images import (ImageIssue, ImagesFile, ImagesReport,
@@ -159,6 +163,10 @@ __all__ = [
     "FileDiff",
     "FrontmatterChange",
     "FootnoteDefinition",
+    "Heading",
+    "HeadingIssue",
+    "HeadingsFile",
+    "HeadingsReport",
     "FootnoteIssue",
     "FootnoteReference",
     "FootnotesFile",
@@ -256,6 +264,7 @@ __all__ = [
     "build_catalog",
     "build_codeblocks",
     "build_footnotes",
+    "build_headings",
     "build_changelog",
     "build_readme",
     "build_skill_index",
@@ -266,6 +275,7 @@ __all__ = [
     "build_tables",
     "build_todos",
     "check_outdated",
+    "check_headings",
     "check_links",
     "config_path",
     "default_skills_dir",
@@ -314,6 +324,7 @@ __all__ = [
     "render_codeblocks",
     "render_dupfiles",
     "render_footnotes",
+    "render_headings",
     "render_changelog",
     "render_skill_readme",
     "render_skill_index",
@@ -361,6 +372,7 @@ __all__ = [
     "write_catalog",
     "write_codeblocks",
     "write_footnotes",
+    "write_headings",
     "write_changelog",
     "write_readme",
     "write_skill_index",
