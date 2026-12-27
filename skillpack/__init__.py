@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (internal, anchor, external), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.48.0"
+__version__ = "0.50.0"
 
 from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
                       AnchorsFile, AnchorsReport, ExplicitAnchor,
@@ -49,12 +49,20 @@ from .dupfiles import (DupFilesReport, DuplicateFileGroup,
 from .fmt import FIELD_ORDER, FormatReport, SkillFormat, format_skill_text, format_skills
 from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
+from .footnotes import (FootnoteDefinition, FootnoteIssue,
+                        FootnoteReference, FootnotesFile,
+                        FootnotesReport, build_footnotes,
+                        extract_footnotes, render_footnotes,
+                        write_footnotes)
 from .frontmatter import FrontmatterError, parse_frontmatter, text_field
 from .frontmatter_cmd import (FrontmatterReport, edit_frontmatter,
                               parse_frontmatter_value, read_frontmatter,
                               render_frontmatter)
 from .lint import LintIssue, LintResult, lint_skill, lint_skills
-from .links import LinkEntry, LinksReport, check_links, render_links
+from .links import (LinkEntry, LinkIssue, LinkReference,
+                    LinksFile, LinksReport, build_links,
+                    check_links, extract_links, render_links,
+                    write_links)
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
 from .outline import (DEFAULT_OUTLINE_MAX_DEPTH, OutlineFile,
                       OutlineReport, OutlineSection, build_outline,
@@ -150,6 +158,11 @@ __all__ = [
     "FreezeReport",
     "FileDiff",
     "FrontmatterChange",
+    "FootnoteDefinition",
+    "FootnoteIssue",
+    "FootnoteReference",
+    "FootnotesFile",
+    "FootnotesReport",
     "FrontmatterError",
     "FrontmatterReport",
     "GitHubSource",
@@ -164,6 +177,9 @@ __all__ = [
     "LibrarySnapshot",
     "LintIssue",
     "LinkEntry",
+    "LinkIssue",
+    "LinkReference",
+    "LinksFile",
     "LinksReport",
     "LintResult",
     "LockEntry",
@@ -239,10 +255,12 @@ __all__ = [
     "build_anchors",
     "build_catalog",
     "build_codeblocks",
+    "build_footnotes",
     "build_changelog",
     "build_readme",
     "build_skill_index",
     "build_images",
+    "build_links",
     "build_index",
     "build_outline",
     "build_tables",
@@ -260,6 +278,7 @@ __all__ = [
     "export_bundle",
     "extract_anchors",
     "extract_codeblocks",
+    "extract_footnotes",
     "extract_images",
     "inspect_archive",
     "init_skill",
@@ -294,6 +313,7 @@ __all__ = [
     "render_catalog",
     "render_codeblocks",
     "render_dupfiles",
+    "render_footnotes",
     "render_changelog",
     "render_skill_readme",
     "render_skill_index",
@@ -321,6 +341,7 @@ __all__ = [
     "format_skill_text",
     "format_skills",
     "extract_headings",
+    "extract_links",
     "extract_tables",
     "extract_todos",
     "generate_toc",
@@ -339,6 +360,7 @@ __all__ = [
     "write_anchors",
     "write_catalog",
     "write_codeblocks",
+    "write_footnotes",
     "write_changelog",
     "write_readme",
     "write_skill_index",
@@ -347,4 +369,5 @@ __all__ = [
     "write_freeze",
     "write_images",
     "write_index",
+    "write_links",
 ]

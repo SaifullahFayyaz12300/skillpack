@@ -4,6 +4,111 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.0] - 2026-12-27
+
+### Added
+
+- `skillpack footnotes PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown footnotes in a single `.md`/`.markdown`
+  file, one skill folder, or a library directory and checks every
+  `[^label]` reference against that file's own `[^label]: text`
+  definitions — the references `links` and `anchors` deliberately
+  ignore. Definitions may continue on lines indented four spaces
+  (or a tab), blank lines between paragraphs included, and a
+  reference inside a definition's own text counts, so a note may
+  cite another note; the defining label itself is not a reference.
+  Labels match case-insensitively, the first definition of a label
+  wins, and each referenced definition is numbered by the order
+  its label is first referenced, the number a renderer shows
+  regardless of the label written. Defects are issues with line
+  numbers: a reference with no definition (with a did-you-mean
+  suggestion when a close label is defined), a definition nothing
+  references, a duplicate definition, a definition with no text,
+  and an empty or whitespace-bearing label, which renderers do not
+  recognise as a footnote. Frontmatter, fenced code, inline code
+  spans, and HTML comments are skipped, and an escaped `\[` is
+  literal text. Symlinks are never followed and caches are
+  excluded; a file that is not valid UTF-8 is an error on that
+  file only, while a missing path, non-Markdown file, symlinked
+  `PATH`, or library with no skill folders fails the command.
+  Without `-o` nothing is written; `-o FILE` writes the text (or
+  `--json`) report atomically (temporary file then rename,
+  existing permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and refusing
+  to overwrite any scanned source file. Exit codes mirror the
+  sibling commands: 0 normally, 1 on a read error or bad `PATH`,
+  and `--strict` exits 1 on any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file references (source,
+  label, line, column, status, rendered number, suggestion),
+  definitions (source, label, line range, text, words, reference
+  count, rendered number, duplicate/used flags), and issues, the
+  summary counting files, references, definitions, unique labels,
+  ok/undefined/invalid references, used/unused/duplicate/empty
+  definitions, files with issues, issues, and errors. Library
+  API: `build_footnotes`, `extract_footnotes`,
+  `render_footnotes`, `write_footnotes`, and the
+  `FootnoteReference`/`FootnoteDefinition`/`FootnoteIssue`/
+  `FootnotesFile`/`FootnotesReport` types.
+
+## [0.49.0] - 2026-12-27
+
+### Changed
+
+- `skillpack links PATH [--strict] [--json] [-o FILE]` is rebuilt
+  to the standard of the recent `tables`/`images`/`todos`/`anchors`
+  commands. It already inventoried links in a skill or library;
+  it now also takes a single `.md`/`.markdown` file, classifies
+  every link as relative (internal), external `http(s)://` (or
+  protocol-relative `//host`), anchor-only (`#fragment`),
+  `mailto:`, other scheme (`tel:`, `ftp:`, …), absolute
+  (site-root `/path` listed unchecked, drive-letter and `file:`
+  checked), empty, or unresolved, and inventories four spellings:
+  inline (`[text](target)`, `<target with spaces>` form and
+  titles), reference style (`[text][label]`, collapsed, shortcut;
+  every `[label]: target` definition inventoried with title,
+  line, use count, and duplicate flag, the first definition
+  winning), autolinks (`<https://…>`, `<mailto:…>`,
+  `<name@example.com>`), and HTML `<a href="…">`, with image
+  references (including a badge nested in a link) still included
+  and marked `image`. Relative targets are resolved against the
+  linking file's folder with `#fragment`/`?query` stripped and
+  the path URL-decoded and must exist on disk (file or folder);
+  fragments on same-file or relative Markdown targets are checked
+  against headings and explicit HTML anchors with GitHub slug
+  rules, as in `anchors`. Defects are issues with line numbers:
+  broken relative targets, empty destinations, bare/trailing `#`
+  empty fragments, broken fragments, unresolved references,
+  duplicate reference definitions, symlink-reached targets
+  (never followed), unreadable fragment targets, and
+  `http(s)://` targets with no host. Frontmatter, fenced code,
+  code spans, and HTML comments are skipped; footnote references
+  are not links; external links are never fetched. A file that
+  is not valid UTF-8 is an error on that file only; a missing
+  path, non-Markdown file, symlinked `PATH`, or library with no
+  skill folders fails the command. Without `-o` nothing is
+  written; `-o FILE` writes the text (or `--json`) report
+  atomically (temporary file then rename, existing permissions
+  kept, parent folders created) with a one-line summary, refusing
+  a symlinked destination and refusing to overwrite any scanned
+  source file. Exit codes now mirror the sibling commands: 0
+  normally, 1 on a read error or bad `PATH`, and `--strict`
+  exits 1 on any issue for CI (previously a broken link failed
+  without `--strict` and `--strict` also failed on external
+  links; external links alone no longer fail anything).
+  `--json` emits `{path, kind, summary, files, links}`: per-file
+  links (source, line, column, text, target, legacy `kind`
+  verdict, category, style, reference, title, scheme, image
+  flag, existence, status, issues), reference definitions, and
+  issues, the summary counting files, links by legacy kind,
+  category, and style, images, unique targets, reference
+  definitions used/unused, files with issues, issues, and
+  errors, and the flat `links` list kept for existing consumers.
+  Library API: `build_links`, `extract_links`, `write_links`,
+  `LinksFile`, `LinkIssue`, `LinkReference` join the existing
+  `check_links`, `render_links`, `LinkEntry`, `LinksReport`.
+  Shell completion picks the new `-o` flag up from the parser.
+  17 tests in `tests/test_links.py` (10 new).
+
 ## [0.48.0] - 2026-12-26
 
 ### Added

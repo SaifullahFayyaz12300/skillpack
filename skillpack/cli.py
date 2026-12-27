@@ -24,6 +24,7 @@ from .doctor import doctor
 from .duplicates import DEFAULT_THRESHOLD, find_duplicates
 from .dupfiles import find_duplicate_files, render_dupfiles
 from .fmt import format_skills
+from .footnotes import build_footnotes, render_footnotes, write_footnotes
 from .freeze import freeze_library, restore_freeze, write_freeze
 from .frontmatter_cmd import (edit_frontmatter, parse_frontmatter_value,
                               read_frontmatter, render_frontmatter)
@@ -32,7 +33,7 @@ from .images import build_images, render_images, write_images
 from .graph import skill_graph
 from .index import build_skill_index
 from .lint import lint_skills
-from .links import check_links, render_links
+from .links import build_links, render_links, write_links
 from .lockfile import forget_install, read_lock
 from .outline import DEFAULT_OUTLINE_MAX_DEPTH, build_outline, render_outline
 from .outdated import check_outdated
@@ -1135,25 +1136,45 @@ def _cmd_tree(args: argparse.Namespace) -> int:
 
 
 def _cmd_links(args: argparse.Namespace) -> int:
-    """Inventory/check Markdown links in a skill or library.
+    """Inventory and check every Markdown link in PATH.
 
-    Internal relative links must exist, #anchors must match a heading
-    (GitHub slug rules, duplicates suffixed), external links are
-    listed but never fetched. Code fences/spans are skipped,
-    reference-style links resolved, symlinks not followed. Exit 1
-    when any link is broken or a broken anchor (or with --strict,
-    also when external links are present); nothing is written.
+    Every inline, reference-style, autolink, and HTML <a href>
+    link (image references included, marked as images) in every
+    Markdown file under PATH (a single Markdown file, one skill
+    folder, or a library directory; default: current directory)
+    is classified relative / external http(s) / anchor-only /
+    mailto / other scheme, with reference definitions inventoried
+    and their uses counted. Relative targets (fragment/query
+    stripped, URL-decoded) must exist on disk; fragments on
+    Markdown targets must match a heading (GitHub slug rules);
+    external links are listed but never fetched. Broken relative
+    targets, empty destinations, empty/broken fragments,
+    unresolved or duplicate references, and symlink-reached
+    targets are reported as issues. Frontmatter, fenced code,
+    code spans, and HTML comments are skipped. Symlinks are
+    never followed, caches excluded. Without -o nothing is
+    written; -o FILE writes the text (or --json) report
+    atomically and refuses to overwrite a scanned source file.
+    Exit 1 when a file cannot be read or PATH is bad; --strict
+    also exits 1 when any link issue exists, for CI.
     """
-    report = check_links(args.path)
-    if args.json:
+    report = build_links(args.path)
+    if args.output:
+        destination = write_links(report, args.output,
+                                  as_json=args.json)
+        summary = report.summary
+        print(f"links: {summary['total']} link(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['broken']} broken, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         print(render_links(report), end="")
-    summary = report.summary
-    bad = summary["broken"] + summary["broken-anchor"]
-    if args.strict:
-        bad += summary["external"]
-    return 1 if bad else 0
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
 
 
 def _cmd_outline(args: argparse.Namespace) -> int:
@@ -1366,6 +1387,45 @@ def _cmd_anchors(args: argparse.Namespace) -> int:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         print(render_anchors(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
+def _cmd_footnotes(args: argparse.Namespace) -> int:
+    """Inventory Markdown footnotes in PATH and check them.
+
+    Every [^label] reference in every Markdown file under PATH (a
+    single Markdown file, one skill folder, or a library
+    directory) is checked against that file's own [^label]: text
+    definitions (indented continuations included, labels
+    case-insensitive, first definition wins), and each referenced
+    definition is numbered by first-reference order, as a renderer
+    numbers it. Frontmatter, fenced code, code spans, and HTML
+    comments are skipped. Symlinks are never followed, caches
+    excluded. Without -o nothing is written; -o FILE writes the
+    text (or --json) report atomically and refuses to overwrite a
+    scanned source file. Exit 1 when a file cannot be read or
+    PATH is bad; --strict also exits 1 when any issue exists
+    (undefined reference, unused, duplicate, or empty definition,
+    empty or whitespace-bearing label), for CI.
+    """
+    report = build_footnotes(args.path)
+    if args.output:
+        destination = write_footnotes(report, args.output,
+                                      as_json=args.json)
+        summary = report.summary
+        print(f"footnotes: {summary['references']} reference(s), "
+              f"{summary['definitions']} definition(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['undefined']} undefined, "
+              f"{summary['unused_definitions']} unused, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_footnotes(report), end="")
     if report.summary["errors"]:
         return 1
     return 1 if args.strict and report.any_issues else 0
@@ -2599,16 +2659,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_links = sub.add_parser(
         "links",
-        help="inventory and check Markdown links in a skill or "
-             "library (internal, anchors, external; no fetching)")
+        help="inventory and check every Markdown link in a file, "
+             "skill, or library (relative, external, anchor-only, "
+             "mailto, other schemes; broken targets reported, "
+             "nothing fetched)")
     p_links.add_argument(
         "path", nargs="?", default=".", metavar="PATH",
-        help="skill folder (contains SKILL.md) or library "
-             "directory of skill folders (default: current "
-             "directory)")
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders "
+             "(default: current directory)")
     p_links.add_argument(
         "--strict", action="store_true",
-        help="also fail when external links are present")
+        help="exit 1 when any link issue exists (CI)")
+    p_links.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
     p_links.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_links.set_defaults(func=_cmd_links)
@@ -2752,6 +2819,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_anchors.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_anchors.set_defaults(func=_cmd_anchors)
+
+    p_footnotes = sub.add_parser(
+        "footnotes",
+        help="inventory Markdown footnotes in a Markdown file, "
+             "skill, or library and check every [^label] reference "
+             "against its definition (undefined, unused, "
+             "duplicate, and empty notes reported)")
+    p_footnotes.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_footnotes.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any footnote issue exists (CI)")
+    p_footnotes.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_footnotes.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_footnotes.set_defaults(func=_cmd_footnotes)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

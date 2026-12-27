@@ -1,6 +1,6 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (internal, anchor, external), outline headings with per-section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
+Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (relative, external, anchor-only, mailto, and other schemes, with broken-target and reference defects), outline headings with per-section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory Markdown footnotes and check every reference against its definition, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
 known-good versions against updates, bump skill versions, check for outdated
 skills, verify installed files against their install hashes and
 packed archives and bundles before installing them, freeze and
@@ -1010,22 +1010,56 @@ valid/version/author/errors, truncated flag, children).
 skillpack links                       # current directory
 skillpack links ./skills              # every skill in a library
 skillpack links skills/my-skill       # one skill folder
-skillpack links ./skills --strict     # also fail on external links
+skillpack links skills/my-skill/SKILL.md   # one Markdown file
+skillpack links ./skills --strict     # exit 1 if any link issue exists
 skillpack links ./skills --json       # machine-readable report
+skillpack links ./skills -o links.txt # write the report to a file
+# ./skills (library): 12 file(s), 40 link(s), 18 relative, 12 external, 6 anchor-only, 2 mailto, 1 other-scheme, 1 broken, 1 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 link(s), 1 reference definition(s), 1 issue(s)
+#   line 9: [guide](guide.md) — relative, ok
+#   line 11: [gone](nope.md) — relative, MISS broken
+#   reference [g]: guide.md (line 20, 1 use(s))
 ```
 
-`links` inventories every inline link and image in every Markdown
-file under a skill folder or library: relative links must exist on
-disk, `#anchors` must match a heading in the target file (GitHub
-slug rules, duplicate headings suffixed `-1`, `-2`, ...), and
-external links (`https://`, `mailto:`, ...) are listed but never
-fetched — no network, ever. Links inside code fences and code spans
-are examples and are skipped; reference-style links are resolved
-through their definitions; symlinks are never followed and caches
-are skipped. Nothing is written. Exit code: 0 when nothing is
-broken, 1 when any link is broken or a broken anchor (with
-`--strict`, external links also fail); `--json` emits
-`{path, kind, summary, links}` with source file and line for each.
+`anchors` is the close look at fragment links alone and `images`
+at pictures alone; `links` is the whole inventory — every inline
+(`[text](target)`, `<target with spaces>` form and titles),
+reference-style (`[text][label]`, collapsed, shortcut; every
+`[label]: target` definition inventoried with its use count, the
+first definition winning), autolink (`<https://…>`, `<mailto:…>`,
+`<name@example.com>`), and HTML `<a href="…">` link in every
+Markdown file under a skill folder or library (or one single
+`.md` file), image references included and marked as images.
+Each link is classified relative (internal), external `http(s)://`
+(or protocol-relative `//host`), anchor-only (`#fragment`),
+`mailto:`, or other scheme (`tel:`, `ftp:`, …), plus absolute for
+site-root `/path`, drive-letter, and `file:` targets. Relative
+targets are resolved against the linking file's folder with any
+`#fragment`/`?query` stripped and the path URL-decoded, and must
+exist on disk; a fragment on a Markdown target must match a
+heading or explicit HTML anchor (GitHub slug rules, duplicate
+headings suffixed `-1`, `-2`, ...). External links are listed but
+never fetched — no network, ever — and a site-root path is listed
+unchecked, because no site root is known here. Issues, with line
+numbers: broken relative targets, empty destinations, bare `#`
+or trailing-`#` empty fragments, broken fragments, unresolved or
+duplicate reference definitions, targets reached through a
+symlink, unreadable fragment targets, and `http(s)://` targets
+with no host. Frontmatter, fenced code, code spans, and HTML
+comments are skipped, and footnote references are not links.
+Symlinks are never followed and caches are excluded. A file that
+cannot be read as UTF-8 is an error on that file without stopping
+the rest. Without `-o` nothing is written; `-o FILE` writes the
+report (or the `--json` report) atomically — temporary file, then
+rename, keeping an existing file's permissions, refusing a
+symlinked destination and refusing to overwrite any scanned
+source file. Exit code: 0 normally, 1 on a read error or a bad
+`PATH` (and with `--strict`, on any issue — external links alone
+never fail it); `--json` emits `{path, kind, summary, files,
+links}` with each file's links (source, line, column, text,
+target, legacy kind, category, style, reference, title, scheme,
+image flag, existence, status, issues), reference definitions,
+and issues, plus the flat link list older consumers read.
 
 ### Outline headings and section sizes
 
@@ -1306,6 +1340,52 @@ code: 0 normally, 1 on a read error or a bad `PATH` (and with
 files}` with each file's headings, explicit anchors, links (source,
 line, column, text, target, fragment, target file, style, status,
 suggestion), and issues.
+
+### Check Markdown footnotes
+
+```bash
+skillpack footnotes skills/my-skill            # every Markdown file in a skill
+skillpack footnotes ./skills                   # every skill in a library
+skillpack footnotes skills/my-skill/SKILL.md   # one Markdown file
+skillpack footnotes ./skills --strict          # exit 1 if any footnote issue exists
+skillpack footnotes ./skills --json            # machine-readable report
+skillpack footnotes ./skills -o footnotes.txt  # write the report to a file
+# ./skills (library): 12 file(s), 4 reference(s), 3 definition(s), 1 undefined, 1 unused, 2 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 reference(s), 2 definition(s), 1 issue(s)
+#   [^1] — definition line 9, 2 reference(s), rendered as 1: 'The source.'
+#   alpha/SKILL.md:7: [^gone] — undefined (did you mean [^note]?)
+```
+
+`links` and `anchors` ignore footnote references — they are not
+links — so `footnotes` is the close look at them alone. Every
+`[^label]` reference in every Markdown file under a skill folder
+or library (or one single `.md` file) is checked against that
+file's own `[^label]: text` definitions; footnotes never cross
+files. Definitions may continue on lines indented four spaces,
+blank lines between paragraphs included, and a reference inside a
+definition's own text counts — a note may cite another note.
+Labels match case-insensitively, the first definition of a label
+wins, and each referenced definition is numbered by the order its
+label is first referenced, which is the number a renderer shows
+regardless of the label written. Issues cover references with no
+definition (with a did-you-mean suggestion when a close label is
+defined), definitions nothing references, duplicate definitions,
+empty definitions, and empty or whitespace-bearing labels, which
+renderers do not recognise as footnotes at all. Frontmatter,
+fenced code, inline code spans, and HTML comments are skipped.
+Symlinks are never followed and caches are excluded. A file that
+cannot be read as UTF-8 is reported as an error on that file
+without stopping the rest. Without `-o` nothing is written;
+`-o FILE` writes the report (or the `--json` report) atomically —
+temporary file, then rename, keeping an existing file's
+permissions, refusing a symlinked destination and refusing to
+overwrite any scanned source file. Exit code: 0 normally, 1 on a
+read error or a bad `PATH` (and with `--strict`, on any issue);
+`--json` emits `{path, kind, summary, files}` with each file's
+references (source, label, line, column, status, rendered number,
+suggestion), definitions (source, label, line range, text, words,
+reference count, rendered number, duplicate/used flags), and
+issues.
 
 ### Show one installed skill
 
@@ -1652,7 +1732,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_catalog, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_catalog, build_footnotes, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1696,6 +1776,8 @@ blocks = build_codeblocks("./skills", lang="python")  # every Python block
 pictures = build_images("./skills")  # image refs + alt/broken-local checks
 markers = build_todos("./skills")  # TODO/FIXME/XXX/HACK/NOTE inventory
 anchors = build_anchors("./skills")  # #fragment links vs actual headings
+notes = build_footnotes("./skills")  # footnote references vs definitions
+links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])
 print(pictures.summary, [i.src for i in pictures.images])
