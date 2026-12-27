@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.51.0"
+__version__ = "0.52.0"
 
 from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
                       AnchorsFile, AnchorsReport, ExplicitAnchor,
@@ -63,6 +63,9 @@ from .links import (LinkEntry, LinkIssue, LinkReference,
                     LinksFile, LinksReport, build_links,
                     check_links, extract_links, render_links,
                     write_links)
+from .lists import (ListIssue, ListItem, ListsFile, ListsReport,
+                    build_lists, check_lists, render_lists,
+                    write_lists)
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
 from .outline import (DEFAULT_OUTLINE_MAX_DEPTH, OutlineFile,
                       OutlineReport, OutlineSection, build_outline,
@@ -188,6 +191,10 @@ __all__ = [
     "LinkIssue",
     "LinkReference",
     "LinksFile",
+    "ListIssue",
+    "ListItem",
+    "ListsFile",
+    "ListsReport",
     "LinksReport",
     "LintResult",
     "LockEntry",
@@ -270,6 +277,7 @@ __all__ = [
     "build_skill_index",
     "build_images",
     "build_links",
+    "build_lists",
     "build_index",
     "build_outline",
     "build_tables",
@@ -277,6 +285,7 @@ __all__ = [
     "check_outdated",
     "check_headings",
     "check_links",
+    "check_lists",
     "config_path",
     "default_skills_dir",
     "load_config",
@@ -319,6 +328,7 @@ __all__ = [
     "render_anchors",
     "render_images",
     "render_links",
+    "render_lists",
     "render_outline",
     "render_catalog",
     "render_codeblocks",
@@ -382,4 +392,5 @@ __all__ = [
     "write_images",
     "write_index",
     "write_links",
+    "write_lists",
 ]

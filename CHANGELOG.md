@@ -4,6 +4,55 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.0] - 2026-12-27
+
+### Added
+
+- `skillpack lists PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown lists in a single `.md`/`.markdown`
+  file, one skill folder, or a library directory and checks the
+  lists themselves — the steps and checklists most skill
+  instructions are made of. Items are bullet (`-`, `*`, `+`) and
+  ordered (`1.`, `1)`) markers at any indent that belongs to a
+  list; a list continues across blank lines, continuation lines,
+  and nested items, and ends at a heading, a thematic break, two
+  blank lines, or an unindented paragraph after a blank line.
+  The text report indents each item by depth so nesting is
+  visible. Defects are issues with line numbers: an item with no
+  text (including a bare checkbox), an ordered numbering break
+  measured from each list's own start number (`3.`/`4.`/`5.` is
+  sound; one slip is one issue, not a cascade), bullet markers
+  mixed at the same indent in one file (the first marker at an
+  indent is that level's marker; different indents may differ),
+  and task-list checkbox defects — `[ ]`/`[]` (to do) and
+  `[x]`/`[X]` (done) are valid, while `[y]`, `[xx]`, `[  ]`,
+  and `[x]run` into its text are not; a bracketed link or
+  citation is item text, not a checkbox. Changing the ordered
+  delimiter or switching between bullet and ordered at one
+  indent starts a new list, as renderers treat it. Frontmatter,
+  fenced and indented code, blockquotes, thematic breaks, and
+  HTML comments are skipped, so a list shown as an example is
+  not a list. Symlinks are never followed and caches are
+  excluded; a file that is not valid UTF-8 is an error on that
+  file only, while a missing path, non-Markdown file, symlinked
+  `PATH`, or library with no skill folders fails the command.
+  Without `-o` nothing is written; `-o FILE` writes the text
+  (or `--json`) report atomically (temporary file then rename,
+  existing permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit codes
+  mirror the sibling commands: 0 normally, 1 on a read error or
+  bad `PATH`, and `--strict` exits 1 on any issue for CI.
+  `--json` emits `{path, kind, summary, files}`: per-file items
+  (source, line, indent, depth, kind, marker, number, text,
+  words, empty flag, task state) and issues, the summary
+  counting files, items, bullet/ordered/task items, empty
+  items, numbering breaks, mixed markers, bad checkboxes, files
+  without lists, files with issues, issues, and errors. Library
+  API: `build_lists`, `check_lists`, `render_lists`,
+  `write_lists`, and the
+  `ListItem`/`ListIssue`/`ListsFile`/`ListsReport` types.
+
 ## [0.51.0] - 2026-12-27
 
 ### Added

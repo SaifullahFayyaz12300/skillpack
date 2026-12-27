@@ -35,6 +35,7 @@ from .graph import skill_graph
 from .index import build_skill_index
 from .lint import lint_skills
 from .links import build_links, render_links, write_links
+from .lists import build_lists, render_lists, write_lists
 from .lockfile import forget_install, read_lock
 from .outline import DEFAULT_OUTLINE_MAX_DEPTH, build_outline, render_outline
 from .outdated import check_outdated
@@ -1472,6 +1473,48 @@ def _cmd_headings(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_issues else 0
 
 
+def _cmd_lists(args: argparse.Namespace) -> int:
+    """Inventory Markdown lists in PATH and check list health.
+
+    Every bullet and ordered item in every Markdown file under
+    PATH (a single Markdown file, one skill folder, or a library
+    directory) is listed indented by depth, and the lists are
+    checked per file: an item with no text, an ordered numbering
+    break measured from each list's own start number, bullet
+    markers mixed at the same indent in one file, and task-list
+    checkbox defects ([y], [xx], [x]run into its text; [ ], [],
+    and [x] are valid) are issues. Frontmatter, fenced and
+    indented code, blockquotes, thematic breaks, and HTML
+    comments are skipped. Symlinks are never followed, caches
+    excluded. Without -o nothing is written; -o FILE writes the
+    text (or --json) report atomically and refuses to overwrite
+    a scanned source file. Exit 1 when a file cannot be read or
+    PATH is bad; --strict also exits 1 when any issue exists
+    (empty item, numbering break, mixed marker, bad checkbox),
+    for CI.
+    """
+    report = build_lists(args.path)
+    if args.output:
+        destination = write_lists(report, args.output,
+                                  as_json=args.json)
+        summary = report.summary
+        print(f"lists: {summary['items']} item(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['empty_items']} empty, "
+              f"{summary['numbering_breaks']} numbering break(s), "
+              f"{summary['mixed_markers']} mixed marker(s), "
+              f"{summary['bad_checkboxes']} bad checkbox(es), "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_lists(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -2904,6 +2947,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_headings.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_headings.set_defaults(func=_cmd_headings)
+
+    p_lists = sub.add_parser(
+        "lists",
+        help="inventory Markdown lists in a Markdown file, "
+             "skill, or library and check list health "
+             "(empty items, ordered numbering breaks, mixed "
+             "bullet markers, and checkbox defects reported)")
+    p_lists.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_lists.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any list issue exists (CI)")
+    p_lists.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_lists.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_lists.set_defaults(func=_cmd_lists)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

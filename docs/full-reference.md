@@ -1425,6 +1425,58 @@ summary counting files, headings, empty headings, skipped
 levels, multiple h1s, files without headings, files with
 issues, issues, and errors, plus per-level and per-style counts.
 
+### Check Markdown lists
+
+```bash
+skillpack lists skills/my-skill            # every Markdown file in a skill
+skillpack lists ./skills                   # every skill in a library
+skillpack lists skills/my-skill/SKILL.md   # one Markdown file
+skillpack lists ./skills --strict          # exit 1 if any list issue exists
+skillpack lists ./skills --json            # machine-readable report
+skillpack lists ./skills -o lists.txt      # write the report to a file
+# ./skills (library): 12 file(s), 90 item(s), 70 bullet, 20 ordered, 15 task, 1 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 5 item(s), 3 issue(s)
+#   - 'First step' (line 7)
+#   * 'Second step' (line 8) [mixed marker]
+#   1. 'Do this' (line 10)
+#   3. 'Then this' (line 11) [numbering break]
+```
+
+`headings` checks the heading hierarchy and `outline` measures
+sections; `lists` checks the lists inside — the steps and
+checklists most instructions are made of. Every bullet (`-`,
+`*`, `+`) and ordered (`1.`, `1)`) item in every Markdown file
+under a skill folder or library (or one single `.md` file) is
+listed indented by depth. A list continues across blank lines,
+continuation lines, and nested items, and ends at a heading, a
+thematic break, two blank lines, or an unindented paragraph
+after a blank line; changing the ordered delimiter or switching
+between bullet and ordered at one indent starts a new list.
+Issues cover an item with no text (including a bare checkbox),
+an ordered numbering break measured from each list's own start
+number (`3.`/`4.`/`5.` is sound, and one slip is one issue, not
+a cascade), bullet markers mixed at the same indent in one file
+(different indents may use different markers), and task-list
+checkbox defects: `[ ]`/`[]` (to do) and `[x]`/`[X]` (done) are
+valid, `[y]`, `[xx]`, `[  ]`, and `[x]run` into its text are
+not, and a bracketed link or citation is item text, not a
+checkbox. Frontmatter, fenced and indented code, blockquotes,
+thematic breaks, and HTML comments are skipped. Symlinks are
+never followed and caches are excluded. A file that cannot be
+read as UTF-8 is reported as an error on that file without
+stopping the rest. Without `-o` nothing is written; `-o FILE`
+writes the report (or the `--json` report) atomically —
+temporary file, then rename, keeping an existing file's
+permissions, refusing a symlinked destination and refusing to
+overwrite any scanned source file. Exit code: 0 normally, 1 on a
+read error or a bad `PATH` (and with `--strict`, on any issue);
+`--json` emits `{path, kind, summary, files}` with each file's
+items (source, line, indent, depth, kind, marker, number, text,
+words, empty flag, task state) and issues, the summary counting
+files, items, bullet/ordered/task items, empty items, numbering
+breaks, mixed markers, bad checkboxes, files without lists,
+files with issues, issues, and errors.
+
 ### Show one installed skill
 
 ```bash
@@ -1770,7 +1822,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_catalog, build_footnotes, build_headings, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_catalog, build_footnotes, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1816,6 +1868,7 @@ markers = build_todos("./skills")  # TODO/FIXME/XXX/HACK/NOTE inventory
 anchors = build_anchors("./skills")  # #fragment links vs actual headings
 notes = build_footnotes("./skills")  # footnote references vs definitions
 heading_report = build_headings("./skills")  # heading hierarchy health
+list_report = build_lists("./skills")        # list health: empty/numbering/markers/checkboxes
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])
