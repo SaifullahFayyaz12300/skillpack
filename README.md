@@ -1,14 +1,8 @@
 # skillpack
 
-Scaffold, validate, lint, list, show, count declared tags, recommend related skills, find near-duplicate skills, render an HTML catalog of the library, generate a Markdown index table for a README, generate a README for a skill or every skill in a library, format `SKILL.md` frontmatter into one canonical shape, view and edit one skill's frontmatter fields, generate a Markdown table of contents from `SKILL.md` headings, render a skill as one paste-ready prompt with its supporting files inlined, draw a skill or library as a visual tree with valid/invalid marks, inventory and check every Markdown link (relative, external, anchor-only, mailto, and other schemes, with broken-target and reference defects), outline headings with per-section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory Markdown footnotes and check every reference against its definition, inventory Markdown headings and check heading hierarchy for skipped levels, multiple h1s, and empty headings, find duplicate file contents by hash, changelog what changed between two library snapshots, find, search, install, update, pin
-known-good versions against updates, bump skill versions, check for outdated
-skills, verify installed files against their install hashes and
-packed archives and bundles before installing them, freeze and
-restore a library recipe, measure library
-stats, rename, remove, prune junk from the library, doctor, audit, graph how skills
-reference each other, pack, inspect, diff, export,
-import, configure, and generate shell completions for reusable **skills**
-for AI assistants.
+Install, check and share skills for AI assistants.
+
+`pip install skill-pack`
 
 An AI assistant is only as capable as the instructions it has. A *skill* is a
 small, self-contained pack of instructions for one job — writing captions for
