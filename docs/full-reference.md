@@ -1534,6 +1534,56 @@ empty quotes, depth jumps, missing spaces, unknown alerts,
 misplaced alerts, files without blockquotes, files with
 issues, issues, and errors.
 
+### Check Markdown emphasis
+
+```bash
+skillpack emphasis skills/my-skill            # every Markdown file in a skill
+skillpack emphasis ./skills                   # every skill in a library
+skillpack emphasis skills/my-skill/SKILL.md   # one Markdown file
+skillpack emphasis ./skills --strict          # exit 1 if any emphasis issue exists
+skillpack emphasis ./skills --json            # machine-readable report
+skillpack emphasis ./skills -o emphasis.txt   # write the report to a file
+# ./skills (library): 12 file(s), 40 span(s), 30 bold, 9 italic, 0 bold+italic, 1 strikethrough, 1 empty, 2 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 span(s), 1 issue(s)
+#   line 9 ** 'Never skip this' [bold]
+#   line 11 * 'carefully' [italic]
+#   line 13 ** '' [bold] [empty]
+```
+
+`blockquotes` checks the quoted material and `lists` the
+steps; `emphasis` checks the bolded warnings and italicised
+terms inside the prose, where one stray `**` quietly bolds
+the rest of a skill. Every span in every Markdown file under
+a skill folder or library (or one single `.md` file) is
+listed with its line range, marker, kind, and text: spans
+are `*italic*`, `**bold**`, `***bold italic***` (and the
+`_`/`__`/`___` spellings), and `~~strikethrough~~`, with
+nesting as renderers treat it. Issues cover a marker that
+never pairs up (an unclosed `**bold`, or a stray `word**`),
+empty emphasis (`****`, `** **`, `* *`, `~~ ~~`), and a span
+crossing a blank line. Markdown's flanking rules keep
+ordinary prose clean: `2 * 3` and a `*` bullet are not
+emphasis, `snake_case` names are literal, an underscore run
+standing alone is a template fill-in blank (`______`,
+`<___>`, `v___`), and a single `~` is literal. Frontmatter,
+fenced code blocks, same-line code spans, HTML comments,
+and escaped markers are skipped. Symlinks are never
+followed and caches are excluded. A file that cannot be
+read as UTF-8 is reported as an error on that file without
+stopping the rest. Without `-o` nothing is written;
+`-o FILE` writes the report (or the `--json` report)
+atomically — temporary file, then rename, keeping an
+existing file's permissions, refusing a symlinked
+destination and refusing to overwrite any scanned source
+file. Exit code: 0 normally, 1 on a read error or a bad
+`PATH` (and with `--strict`, on any issue); `--json` emits
+`{path, kind, summary, files}` with each file's spans
+(source, line/end line, column, marker, kind, text, words,
+empty flag) and issues, the summary counting files, spans,
+bold, italic, bold+italic, strikethrough, empty, unbalanced,
+blank-line spans, files without emphasis, files with
+issues, issues, and errors.
+
 ### Show one installed skill
 
 ```bash
@@ -1879,7 +1929,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_blockquotes, build_catalog, build_footnotes, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_blockquotes, build_catalog, build_emphasis, build_footnotes, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1927,6 +1977,7 @@ notes = build_footnotes("./skills")  # footnote references vs definitions
 heading_report = build_headings("./skills")  # heading hierarchy health
 list_report = build_lists("./skills")        # list health: empty/numbering/markers/checkboxes
 quote_report = build_blockquotes("./skills")  # quote health: empty/depth/spacing/alerts
+emphasis_report = build_emphasis("./skills")  # emphasis health: unbalanced/empty/blank-line spans
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])

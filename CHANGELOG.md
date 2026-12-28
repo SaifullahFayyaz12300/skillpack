@@ -4,6 +4,57 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.54.0] - 2026-12-28
+
+### Added
+
+- `skillpack emphasis PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown emphasis in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the emphasis inside the prose — the
+  bolded warnings and italicised terms a reader scans for,
+  where one stray `**` quietly bolds the rest of a skill.
+  Spans are `*italic*`, `**bold**`, `***bold italic***` (and
+  the `_`/`__`/`___` spellings), and `~~strikethrough~~`,
+  each listed with its line range, column, marker, kind, and
+  text; nesting works as renderers treat it, so
+  `**bold *italic* bold**` is two spans. Defects are issues
+  with line numbers: a marker that never pairs up (an
+  unclosed `**bold`, or a stray closer such as `word**`),
+  empty emphasis (`****`, `** **`, `* *`, `~~ ~~`), and a
+  span crossing a blank line, where renderers end the
+  paragraph and the markers pair with something unintended
+  or not at all. Markdown's flanking rules keep ordinary
+  prose clean: `2 * 3` and a `*` bullet are not emphasis,
+  underscores inside a word are names (`snake_case`,
+  `a__b__c`), an underscore run standing alone is a template
+  fill-in blank (`______`, `<___>`, `v___`), a single `~` is
+  literal, and a thematic break is not a span. Frontmatter,
+  fenced code blocks, same-line code spans, HTML comments,
+  and backslash-escaped markers are skipped, so emphasis
+  shown as an example is not emphasis. Symlinks are never
+  followed and caches are excluded; a file that is not valid
+  UTF-8 is an error on that file only, while a missing path,
+  non-Markdown file, symlinked `PATH`, or library with no
+  skill folders fails the command. Without `-o` nothing is
+  written; `-o FILE` writes the text (or `--json`) report
+  atomically (temporary file then rename, existing
+  permissions kept, parent folders created) with a one-line
+  summary, refusing a symlinked destination and refusing to
+  overwrite any scanned source file. Exit codes mirror the
+  sibling commands: 0 normally, 1 on a read error or bad
+  `PATH`, and `--strict` exits 1 on any issue for CI.
+  `--json` emits `{path, kind, summary, files}`: per-file
+  spans (source, line/end line, column, marker, kind, text,
+  words, empty flag) and issues, the summary counting files,
+  spans, bold, italic, bold+italic, strikethrough, empty,
+  unbalanced, blank-line spans, files without emphasis,
+  files with issues, issues, and errors. Library API:
+  `build_emphasis`, `check_emphasis`, `render_emphasis`,
+  `write_emphasis`, `EMPHASIS_KINDS`, and the
+  `EmphasisSpan`/`EmphasisIssue`/`EmphasisFile`/`EmphasisReport`
+  types.
+
 ## [0.53.0] - 2026-12-28
 
 ### Added

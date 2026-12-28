@@ -25,6 +25,7 @@ from .diff import diff_skills
 from .doctor import doctor
 from .duplicates import DEFAULT_THRESHOLD, find_duplicates
 from .dupfiles import find_duplicate_files, render_dupfiles
+from .emphasis import build_emphasis, render_emphasis, write_emphasis
 from .fmt import format_skills
 from .footnotes import build_footnotes, render_footnotes, write_footnotes
 from .freeze import freeze_library, restore_freeze, write_freeze
@@ -1559,6 +1560,51 @@ def _cmd_blockquotes(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_issues else 0
 
 
+def _cmd_emphasis(args: argparse.Namespace) -> int:
+    """Inventory Markdown emphasis in PATH and check span health.
+
+    Every emphasis span in every Markdown file under PATH (a
+    single Markdown file, one skill folder, or a library
+    directory) is listed with its line range, marker, kind,
+    and text, and the spans are checked per file: a marker
+    that never pairs up (**bold with no close, or a stray
+    word**), empty emphasis (****, ** **, * *, ~~ ~~), and a
+    span crossing a blank line are issues. Markdown flanking
+    rules keep ordinary prose clean: 2 * 3, a * bullet, and
+    snake_case names are not emphasis, and an underscore run
+    standing alone is a template fill-in blank. Frontmatter,
+    fenced code, same-line code spans, HTML comments, and
+    escaped markers are skipped. Symlinks are never followed,
+    caches excluded. Without -o nothing is written; -o FILE
+    writes the text (or --json) report atomically and refuses
+    to overwrite a scanned source file. Exit 1 when a file
+    cannot be read or PATH is bad; --strict also exits 1 when
+    any issue exists (unbalanced, empty, or blank-line span),
+    for CI.
+    """
+    report = build_emphasis(args.path)
+    if args.output:
+        destination = write_emphasis(report, args.output,
+                                     as_json=args.json)
+        summary = report.summary
+        print(f"emphasis: {summary['spans']} span(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['bold']} bold, "
+              f"{summary['italic']} italic, "
+              f"{summary['bold_italic']} bold+italic, "
+              f"{summary['strikethrough']} strikethrough, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_emphasis(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -2261,7 +2307,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -3036,6 +3082,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_blockquotes.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_blockquotes.set_defaults(func=_cmd_blockquotes)
+
+    p_emphasis = sub.add_parser(
+        "emphasis",
+        help="inventory Markdown emphasis in a Markdown file, "
+             "skill, or library and check span health "
+             "(unbalanced markers, empty emphasis, and spans "
+             "crossing blank lines reported)")
+    p_emphasis.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_emphasis.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any emphasis issue exists (CI)")
+    p_emphasis.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_emphasis.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_emphasis.set_defaults(func=_cmd_emphasis)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",
