@@ -4,6 +4,61 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.53.0] - 2026-12-28
+
+### Added
+
+- `skillpack blockquotes PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown blockquotes in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the quoted material itself — the
+  example prompts, lock templates, and callouts skills use to
+  show exact wording. A blockquote is a run of quoted lines
+  (up to three leading spaces, one `>` marker per nesting
+  level, `> >` and `>>` alike); a plain paragraph line
+  straight after quoted text is a lazy continuation and
+  belongs to the quote, a quoted blank line keeps a
+  multi-paragraph quote together, and a blank line, heading,
+  or list ends it. The text report shows each quote's line
+  range, depth, and text. A GitHub alert (`[!NOTE]`, `[!TIP]`,
+  `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` alone on the
+  first quoted line at depth 1) is recognised and named on
+  its quote. Defects are issues with line numbers: a quote
+  with no text (including an alert marker with no body), a
+  nesting depth jump (starting at `>>`, or `>` straight to
+  `>>>`; coming back up any number of levels is fine), a
+  marker run into its text (`>text`; compact nesting such as
+  `>> text` is fine, only the innermost marker is checked),
+  an alert marker GitHub does not recognise (`[!FOO]`, or a
+  lowercase `[!note]`), and a recognised alert marker where
+  GitHub will not honour it (not alone on the first quoted
+  line, or nested). Frontmatter, fenced and indented code,
+  and HTML comments are skipped, so a quote shown as an
+  example is not a quote. Symlinks are never followed and
+  caches are excluded; a file that is not valid UTF-8 is an
+  error on that file only, while a missing path,
+  non-Markdown file, symlinked `PATH`, or library with no
+  skill folders fails the command. Without `-o` nothing is
+  written; `-o FILE` writes the text (or `--json`) report
+  atomically (temporary file then rename, existing
+  permissions kept, parent folders created) with a one-line
+  summary, refusing a symlinked destination and refusing to
+  overwrite any scanned source file. Exit codes mirror the
+  sibling commands: 0 normally, 1 on a read error or bad
+  `PATH`, and `--strict` exits 1 on any issue for CI.
+  `--json` emits `{path, kind, summary, files}`: per-file
+  blockquotes (source, start/end lines, depth, quoted lines,
+  text, words, empty flag, alert type) and issues, the
+  summary counting files, blockquotes, quoted lines, nested
+  quotes, alerts, empty quotes, depth jumps, missing spaces,
+  unknown alerts, misplaced alerts, files without
+  blockquotes, files with issues, issues, and errors.
+  Library API: `build_blockquotes`, `check_blockquotes`,
+  `render_blockquotes`, `write_blockquotes`, `ALERT_TYPES`,
+  and the
+  `Blockquote`/`BlockquoteIssue`/`BlockquotesFile`/`BlockquotesReport`
+  types.
+
 ## [0.52.0] - 2026-12-27
 
 ### Added

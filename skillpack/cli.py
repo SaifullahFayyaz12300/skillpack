@@ -10,6 +10,8 @@ from pathlib import Path
 from . import __version__
 from .anchors import build_anchors, render_anchors, write_anchors
 from .audit import audit
+from .blockquotes import (build_blockquotes, render_blockquotes,
+                          write_blockquotes)
 from .bump import BUMP_PARTS, bump_skills
 from .bundle import export_bundle, import_bundle
 from .catalog import build_catalog
@@ -1515,6 +1517,48 @@ def _cmd_lists(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_issues else 0
 
 
+def _cmd_blockquotes(args: argparse.Namespace) -> int:
+    """Inventory Markdown blockquotes in PATH and check quote health.
+
+    Every blockquote in every Markdown file under PATH (a single
+    Markdown file, one skill folder, or a library directory) is
+    listed with its line range, depth, and text, and the quotes
+    are checked per file: a quote with no text, a nesting depth
+    jump (starting at >>, or > straight to >>>), a marker run
+    into its text (>text), and GitHub alert markers that are
+    unknown ([!FOO], [!note]) or misplaced (not alone on the
+    first quoted line at depth 1) are issues. Frontmatter,
+    fenced and indented code, and HTML comments are skipped.
+    Symlinks are never followed, caches excluded. Without -o
+    nothing is written; -o FILE writes the text (or --json)
+    report atomically and refuses to overwrite a scanned source
+    file. Exit 1 when a file cannot be read or PATH is bad;
+    --strict also exits 1 when any issue exists (empty quote,
+    depth jump, missing space, unknown or misplaced alert),
+    for CI.
+    """
+    report = build_blockquotes(args.path)
+    if args.output:
+        destination = write_blockquotes(report, args.output,
+                                        as_json=args.json)
+        summary = report.summary
+        print(f"blockquotes: {summary['blockquotes']} blockquote(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['quoted_lines']} quoted line(s), "
+              f"{summary['nested']} nested, "
+              f"{summary['alerts']} alert(s), "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_blockquotes(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -2217,7 +2261,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -2969,6 +3013,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_lists.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_lists.set_defaults(func=_cmd_lists)
+
+    p_blockquotes = sub.add_parser(
+        "blockquotes",
+        help="inventory Markdown blockquotes in a Markdown file, "
+             "skill, or library and check quote health "
+             "(empty quotes, nesting depth jumps, markers run "
+             "into their text, and unknown or misplaced GitHub "
+             "alert markers reported)")
+    p_blockquotes.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_blockquotes.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any blockquote issue exists (CI)")
+    p_blockquotes.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_blockquotes.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_blockquotes.set_defaults(func=_cmd_blockquotes)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

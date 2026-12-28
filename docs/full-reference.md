@@ -1477,6 +1477,63 @@ files, items, bullet/ordered/task items, empty items, numbering
 breaks, mixed markers, bad checkboxes, files without lists,
 files with issues, issues, and errors.
 
+### Check Markdown blockquotes
+
+```bash
+skillpack blockquotes skills/my-skill            # every Markdown file in a skill
+skillpack blockquotes ./skills                   # every skill in a library
+skillpack blockquotes skills/my-skill/SKILL.md   # one Markdown file
+skillpack blockquotes ./skills --strict          # exit 1 if any blockquote issue exists
+skillpack blockquotes ./skills --json            # machine-readable report
+skillpack blockquotes ./skills -o quotes.txt     # write the report to a file
+# ./skills (library): 12 file(s), 9 blockquote(s), 30 quoted line(s), 1 nested, 2 alert(s), 1 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 blockquote(s), 3 issue(s)
+#   lines 9-11 depth 1 'Say exactly this.' [alert: NOTE]
+#   lines 13-13 depth 1 '' [empty]
+#   lines 15-16 depth 3 'Deep quote' [depth jump]
+```
+
+`lists` checks the steps inside a skill and `headings` the
+hierarchy above them; `blockquotes` checks the quoted
+material — the example prompts, lock templates, and callouts
+that show exact wording. Every blockquote in every Markdown
+file under a skill folder or library (or one single `.md`
+file) is listed with its line range, depth, and text. A quote
+is a run of quoted lines (up to three leading spaces, one `>`
+marker per nesting level, `> >` and `>>` alike); a plain
+paragraph line straight after quoted text is a lazy
+continuation and belongs to the quote, a quoted blank line
+keeps a multi-paragraph quote together, and a blank line,
+heading, or list ends it. A GitHub alert (`[!NOTE]`, `[!TIP]`,
+`[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]` alone on the
+first quoted line at depth 1) is recognised and named on its
+quote. Issues cover a quote with no text (including an alert
+marker with no body), a nesting depth jump (starting at
+`>>`, or `>` straight to `>>>`; coming back up any number of
+levels is fine), a marker run into its text (`>text`; compact
+nesting such as `>> text` is fine, only the innermost marker
+is checked), an alert marker GitHub does not recognise
+(`[!FOO]`, or a lowercase `[!note]`), and a recognised alert
+marker where GitHub will not honour it (not alone on the
+first quoted line, or nested). Frontmatter, fenced and
+indented code, and HTML comments are skipped. Symlinks are
+never followed and caches are excluded. A file that cannot
+be read as UTF-8 is reported as an error on that file
+without stopping the rest. Without `-o` nothing is written;
+`-o FILE` writes the report (or the `--json` report)
+atomically — temporary file, then rename, keeping an
+existing file's permissions, refusing a symlinked
+destination and refusing to overwrite any scanned source
+file. Exit code: 0 normally, 1 on a read error or a bad
+`PATH` (and with `--strict`, on any issue); `--json` emits
+`{path, kind, summary, files}` with each file's blockquotes
+(source, start/end lines, depth, quoted lines, text, words,
+empty flag, alert type) and issues, the summary counting
+files, blockquotes, quoted lines, nested quotes, alerts,
+empty quotes, depth jumps, missing spaces, unknown alerts,
+misplaced alerts, files without blockquotes, files with
+issues, issues, and errors.
+
 ### Show one installed skill
 
 ```bash
@@ -1822,7 +1879,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_catalog, build_footnotes, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_blockquotes, build_catalog, build_footnotes, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1869,6 +1926,7 @@ anchors = build_anchors("./skills")  # #fragment links vs actual headings
 notes = build_footnotes("./skills")  # footnote references vs definitions
 heading_report = build_headings("./skills")  # heading hierarchy health
 list_report = build_lists("./skills")        # list health: empty/numbering/markers/checkboxes
+quote_report = build_blockquotes("./skills")  # quote health: empty/depth/spacing/alerts
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])
