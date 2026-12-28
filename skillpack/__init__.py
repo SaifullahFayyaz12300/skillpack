@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, inventories Markdown blockquotes and checks them for empty quotes, nesting depth jumps, markers run into their text, and unknown or misplaced GitHub alert markers, inventories Markdown emphasis and checks it for unbalanced markers, empty emphasis, and spans crossing blank lines, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, inventories Markdown blockquotes and checks them for empty quotes, nesting depth jumps, markers run into their text, and unknown or misplaced GitHub alert markers, inventories Markdown emphasis and checks it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventories Markdown inline code and checks it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventories Markdown/HTML entities and checks them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.54.0"
+__version__ = "0.56.0"
 
 from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
                       AnchorsFile, AnchorsReport, ExplicitAnchor,
@@ -54,6 +54,10 @@ from .emphasis import (EMPHASIS_KINDS, EmphasisFile, EmphasisIssue,
                        EmphasisReport, EmphasisSpan,
                        build_emphasis, check_emphasis,
                        render_emphasis, write_emphasis)
+from .entities import (ENTITY_KINDS, EntitiesFile, EntitiesReport,
+                       Entity, EntityIssue, build_entities,
+                       check_entities, render_entities,
+                       write_entities)
 from .fmt import FIELD_ORDER, FormatReport, SkillFormat, format_skill_text, format_skills
 from .freeze import (FreezeEntry, FreezeReport, RestoreEntry, RestoreReport,
                      freeze_library, read_freeze, restore_freeze, write_freeze)
@@ -88,6 +92,11 @@ from .graph import BrokenReference, GraphEdge, GraphReport, SkillNode, skill_gra
 from .images import (ImageIssue, ImagesFile, ImagesReport,
                      MarkdownImage, build_images, extract_images,
                      render_images, write_images)
+from .inlinecode import (INLINE_CODE_KINDS, InlineCodeFile,
+                         InlineCodeIssue, InlineCodeReport,
+                         InlineCodeSpan, build_inline_code,
+                         check_inline_code, render_inline_code,
+                         write_inline_code)
 from .index import (DEFAULT_INDEX_TITLE, SkillIndexEntry,
                     SkillIndexReport, build_skill_index,
                     render_skill_index, write_skill_index)
@@ -165,6 +174,11 @@ __all__ = [
     "DoctorIssue",
     "DoctorReport",
     "EMPHASIS_KINDS",
+    "ENTITY_KINDS",
+    "EntitiesFile",
+    "EntitiesReport",
+    "Entity",
+    "EntityIssue",
     "EmphasisFile",
     "EmphasisIssue",
     "EmphasisReport",
@@ -199,7 +213,12 @@ __all__ = [
     "GraphReport",
     "ImageIssue",
     "ImagesFile",
+    "INLINE_CODE_KINDS",
     "ImagesReport",
+    "InlineCodeFile",
+    "InlineCodeIssue",
+    "InlineCodeReport",
+    "InlineCodeSpan",
     "ImportResult",
     "LOCK_FILENAME",
     "LibraryStats",
@@ -288,6 +307,7 @@ __all__ = [
     "build_anchors",
     "build_blockquotes",
     "build_emphasis",
+    "build_entities",
     "build_catalog",
     "build_codeblocks",
     "build_footnotes",
@@ -296,6 +316,7 @@ __all__ = [
     "build_readme",
     "build_skill_index",
     "build_images",
+    "build_inline_code",
     "build_links",
     "build_lists",
     "build_index",
@@ -304,8 +325,10 @@ __all__ = [
     "build_todos",
     "check_blockquotes",
     "check_emphasis",
+    "check_entities",
     "check_outdated",
     "check_headings",
+    "check_inline_code",
     "check_links",
     "check_lists",
     "config_path",
@@ -350,7 +373,9 @@ __all__ = [
     "render_anchors",
     "render_blockquotes",
     "render_emphasis",
+    "render_entities",
     "render_images",
+    "render_inline_code",
     "render_links",
     "render_lists",
     "render_outline",
@@ -405,6 +430,7 @@ __all__ = [
     "write_anchors",
     "write_blockquotes",
     "write_emphasis",
+    "write_entities",
     "write_catalog",
     "write_codeblocks",
     "write_footnotes",
@@ -416,6 +442,7 @@ __all__ = [
     "write_todos",
     "write_freeze",
     "write_images",
+    "write_inline_code",
     "write_index",
     "write_links",
     "write_lists",

@@ -1584,6 +1584,112 @@ bold, italic, bold+italic, strikethrough, empty, unbalanced,
 blank-line spans, files without emphasis, files with
 issues, issues, and errors.
 
+### Check Markdown inline code
+
+```bash
+skillpack inline-code skills/my-skill            # every Markdown file in a skill
+skillpack inline-code ./skills                   # every skill in a library
+skillpack inline-code skills/my-skill/SKILL.md   # one Markdown file
+skillpack inline-code ./skills --strict          # exit 1 if any inline-code issue exists
+skillpack inline-code ./skills --json            # machine-readable report
+skillpack inline-code ./skills -o inline-code.txt   # write the report to a file
+# ./skills (library): 12 file(s), 40 span(s), 38 single, 2 double, 0 longer, 1 empty, 2 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 span(s), 1 issue(s)
+#   line 9 ` 'skillpack validate' [single]
+#   line 11 `` '`tick`' [double]
+#   line 13 ` '' [single] [empty]
+```
+
+`codeblocks` extracts the fenced blocks; `inline-code`
+checks the code inside the prose — the commands and file
+names a reader copies, where one stray backtick quietly
+turns the rest of a paragraph into monospace. Every span in
+every Markdown file under a skill folder or library (or one
+single `.md` file) is listed with its line range, column,
+backtick count, kind (single, double, or longer), and text.
+Pairing follows Markdown's own rule: a run of backticks
+closes only on a run of exactly the same length, so a double
+span can hold a single tick, and the text is normalised as
+renderers show it (line breaks become spaces, one padding
+space stripped from each end when both ends are padded).
+Issues cover a backtick run that never pairs up, an empty
+code span (`` ` ` ``), and a span crossing a blank line.
+Frontmatter, fenced code blocks, HTML comments, and escaped
+backticks are skipped, while a comment shown as inline code
+stays text. Symlinks are never followed and caches are
+excluded. A file that cannot be read as UTF-8 is reported
+as an error on that file without stopping the rest. Without
+`-o` nothing is written; `-o FILE` writes the report (or
+the `--json` report) atomically — temporary file, then
+rename, keeping an existing file's permissions, refusing a
+symlinked destination and refusing to overwrite any scanned
+source file. Exit code: 0 normally, 1 on a read error or a
+bad `PATH` (and with `--strict`, on any issue); `--json`
+emits `{path, kind, summary, files}` with each file's spans
+(source, line/end line, column, ticks, kind, text, chars,
+empty flag) and issues, the summary counting files, spans,
+single, double, longer, empty, unbalanced, blank-line
+spans, files without code, files with issues, issues, and
+errors.
+
+### Check Markdown/HTML entities
+
+```bash
+skillpack entities skills/my-skill            # every Markdown file in a skill
+skillpack entities ./skills                   # every skill in a library
+skillpack entities skills/my-skill/SKILL.md   # one Markdown file
+skillpack entities ./skills --strict          # exit 1 if any entity issue exists
+skillpack entities ./skills --json            # machine-readable report
+skillpack entities ./skills -o entities.txt   # write the report to a file
+# ./skills (library): 12 file(s), 40 entities, 30 named, 6 numeric, 4 hex, 38 valid, 2 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 entities, 1 issue(s)
+#   line 9 &amp; '&' [named]
+#   line 11 &#169; '©' [numeric]
+#   line 13 &foo; '' [named] [invalid]
+```
+
+`inline-code` checks the code inside the prose; `entities`
+checks the `&amp;`, `&mdash;`, and `&#169;` spellings a
+writer uses for characters Markdown or HTML would otherwise
+swallow, where one typo renders literally for every reader.
+Every entity in every Markdown file under a skill folder or
+library (or one single `.md` file) is listed with its line,
+column, kind (named, numeric, or hex), text as written, and
+the character it decodes to. Issues cover an unknown named
+entity (`&foo;`, or a case slip such as `&Amp;`, with a
+did-you-mean hint), a malformed numeric or hex entity
+(`&#;`, `&#xZZ;`, `&#12a;`, `&123;` with its `#` missing,
+an empty `&;`, or a code point that cannot stand: zero, a
+surrogate, a control character, a noncharacter, or past
+U+10FFFF), a
+missing semicolon where one was clearly intended (`&copy`
+before a space, `&copy2026`, `&#169`, `&#xA9`), and a bare
+ampersand that should be `&amp;` (`Tom & Jerry`, `fish
+&chips`). Ordinary prose stays clean: an ampersand inside a
+word is an abbreviation (`M&E`, `R&D`), a query string
+(`?a=1&b=2`) in a link destination, an autolink, a bare
+URL, a reference definition, or an `href`/`src` attribute
+is a URL, `&&` is an operator, and a single letter after
+`&` (`&D`) is left alone. Frontmatter, fenced code blocks,
+inline code, HTML comments, and backslash-escaped
+ampersands are skipped, while a comment shown as inline
+code stays text. Symlinks are never followed and caches are
+excluded. A file that cannot be read as UTF-8 is reported
+as an error on that file without stopping the rest. Without
+`-o` nothing is written; `-o FILE` writes the report (or
+the `--json` report) atomically — temporary file, then
+rename, keeping an existing file's permissions, refusing a
+symlinked destination and refusing to overwrite any scanned
+source file. Exit code: 0 normally, 1 on a read error or a
+bad `PATH` (and with `--strict`, on any issue); `--json`
+emits `{path, kind, summary, files}` with each file's
+entities (source, line, column, text, name, kind, decoded
+character, code point, valid flag) and issues, the summary
+counting files, entities, named, numeric, hex, valid,
+unknown, malformed, missing semicolons, bare ampersands,
+files without entities, files with issues, issues, and
+errors.
+
 ### Show one installed skill
 
 ```bash
@@ -1929,7 +2035,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_blockquotes, build_catalog, build_emphasis, build_footnotes, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_blockquotes, build_catalog, build_emphasis, build_entities, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -1978,6 +2084,8 @@ heading_report = build_headings("./skills")  # heading hierarchy health
 list_report = build_lists("./skills")        # list health: empty/numbering/markers/checkboxes
 quote_report = build_blockquotes("./skills")  # quote health: empty/depth/spacing/alerts
 emphasis_report = build_emphasis("./skills")  # emphasis health: unbalanced/empty/blank-line spans
+inline_code_report = build_inline_code("./skills")  # inline-code health: unbalanced/empty/blank-line spans
+entity_report = build_entities("./skills")  # entity health: unknown/malformed/missing-semicolon/bare ampersands
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])

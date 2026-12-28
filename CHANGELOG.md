@@ -4,6 +4,106 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.56.0] - 2026-12-28
+
+### Added
+
+- `skillpack entities PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown/HTML entities in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the entities inside the prose — the
+  `&amp;`, `&mdash;`, and `&#169;` spellings a writer uses
+  for characters Markdown or HTML would otherwise swallow,
+  where one typo renders literally for every reader. Each
+  entity is listed with its line, column, kind (named,
+  numeric, or hex), text as written, and the character it
+  decodes to. Defects are issues with line numbers: an
+  unknown named entity (`&foo;`, or a case slip such as
+  `&Amp;`, with a did-you-mean hint), a malformed numeric or
+  hex entity (`&#;`, `&#xZZ;`, `&#12a;`, `&123;` with its
+  `#` missing, an empty `&;`, or a code point that cannot
+  stand: zero, a surrogate, a control character, a
+  noncharacter, or past U+10FFFF), a missing semicolon where one was clearly
+  intended (`&copy` before a space, `&copy2026`, `&#169`,
+  `&#xA9`), and a bare ampersand that should be `&amp;`
+  (`Tom & Jerry`, `fish &chips`). Ordinary prose stays
+  clean: an ampersand inside a word is an abbreviation
+  (`M&E`, `R&D`), a query string (`?a=1&b=2`) in a link
+  destination, an autolink, a bare URL, a reference
+  definition, or an `href`/`src` attribute is a URL, `&&`
+  is an operator, and a single letter after `&` (`&D`) is
+  left alone. Frontmatter, fenced code blocks, inline code,
+  HTML comments, and backslash-escaped ampersands are
+  skipped, while a comment shown as inline code stays text.
+  Symlinks are never followed and caches are excluded; a
+  file that is not valid UTF-8 is an error on that file
+  only, while a missing path, non-Markdown file, symlinked
+  `PATH`, or library with no skill folders fails the
+  command. Without `-o` nothing is written; `-o FILE`
+  writes the text (or `--json`) report atomically
+  (temporary file then rename, existing permissions kept,
+  parent folders created) with a one-line summary, refusing
+  a symlinked destination and refusing to overwrite any
+  scanned source file. Exit codes mirror the sibling
+  commands: 0 normally, 1 on a read error or bad `PATH`, and
+  `--strict` exits 1 on any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file entities
+  (source, line, column, text, name, kind, decoded
+  character, code point, valid flag) and issues, the
+  summary counting files, entities, named, numeric, hex,
+  valid, unknown, malformed, missing semicolons, bare
+  ampersands, files without entities, files with issues,
+  issues, and errors. Library API: `build_entities`,
+  `check_entities`, `render_entities`, `write_entities`,
+  `ENTITY_KINDS`, and the `Entity`/`EntityIssue`/
+  `EntitiesFile`/`EntitiesReport` types.
+
+## [0.55.0] - 2026-12-28
+
+### Added
+
+- `skillpack inline-code PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown inline code in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the code inside the prose — the
+  commands and file names a reader copies, where one stray
+  backtick quietly turns the rest of a paragraph into
+  monospace. Pairing follows Markdown's own rule: a run of
+  backticks closes only on a run of exactly the same length,
+  so a double span can hold a single tick. Each span is
+  listed with its line range, column, backtick count, kind
+  (single, double, or longer), and text, with Markdown's
+  normalisation applied (line breaks become spaces, one
+  padding space stripped from each end when both ends are
+  padded). Defects are issues with line numbers: a backtick
+  run that never pairs up, an empty code span (`` ` ` ``),
+  and a span crossing a blank line, where renderers end the
+  paragraph and the backticks pair with something unintended
+  or not at all. Frontmatter, fenced code blocks, HTML
+  comments, and backslash-escaped backticks are skipped,
+  while a comment shown as inline code stays text. Symlinks
+  are never followed and caches are excluded; a file that is
+  not valid UTF-8 is an error on that file only, while a
+  missing path, non-Markdown file, symlinked `PATH`, or
+  library with no skill folders fails the command. Without
+  `-o` nothing is written; `-o FILE` writes the text (or
+  `--json`) report atomically (temporary file then rename,
+  existing permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit codes
+  mirror the sibling commands: 0 normally, 1 on a read error
+  or bad `PATH`, and `--strict` exits 1 on any issue for CI.
+  `--json` emits `{path, kind, summary, files}`: per-file
+  spans (source, line/end line, column, ticks, kind, text,
+  chars, empty flag) and issues, the summary counting files,
+  spans, single, double, longer, empty, unbalanced,
+  blank-line spans, files without code, files with issues,
+  issues, and errors. Library API: `build_inline_code`,
+  `check_inline_code`, `render_inline_code`,
+  `write_inline_code`, `INLINE_CODE_KINDS`, and the
+  `InlineCodeSpan`/`InlineCodeIssue`/`InlineCodeFile`/
+  `InlineCodeReport` types.
+
 ## [0.54.0] - 2026-12-28
 
 ### Added

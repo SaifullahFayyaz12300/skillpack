@@ -26,6 +26,7 @@ from .doctor import doctor
 from .duplicates import DEFAULT_THRESHOLD, find_duplicates
 from .dupfiles import find_duplicate_files, render_dupfiles
 from .emphasis import build_emphasis, render_emphasis, write_emphasis
+from .entities import build_entities, render_entities, write_entities
 from .fmt import format_skills
 from .footnotes import build_footnotes, render_footnotes, write_footnotes
 from .freeze import freeze_library, restore_freeze, write_freeze
@@ -34,6 +35,8 @@ from .frontmatter_cmd import (edit_frontmatter, parse_frontmatter_value,
 from .github import FIND_SORTS, find_skills
 from .headings import build_headings, render_headings, write_headings
 from .images import build_images, render_images, write_images
+from .inlinecode import (build_inline_code, render_inline_code,
+                         write_inline_code)
 from .graph import skill_graph
 from .index import build_skill_index
 from .lint import lint_skills
@@ -1605,6 +1608,95 @@ def _cmd_emphasis(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_issues else 0
 
 
+def _cmd_inline_code(args: argparse.Namespace) -> int:
+    """Inventory Markdown inline code in PATH and check span health.
+
+    Every inline code span in every Markdown file under PATH
+    (a single Markdown file, one skill folder, or a library
+    directory) is listed with its line range, column,
+    backtick count, and text, and the spans are checked per
+    file: a backtick run that never pairs up (`code with no
+    close), an empty code span (` `), and a span crossing a
+    blank line are issues. Pairing follows Markdown's rule —
+    a run closes only on a run of exactly the same length,
+    so ``code with a ` tick`` is one double span.
+    Frontmatter, fenced code, HTML comments, and escaped
+    backticks are skipped. Symlinks are never followed,
+    caches excluded. Without -o nothing is written; -o FILE
+    writes the text (or --json) report atomically and refuses
+    to overwrite a scanned source file. Exit 1 when a file
+    cannot be read or PATH is bad; --strict also exits 1 when
+    any issue exists (unbalanced, empty, or blank-line span),
+    for CI.
+    """
+    report = build_inline_code(args.path)
+    if args.output:
+        destination = write_inline_code(report, args.output,
+                                        as_json=args.json)
+        summary = report.summary
+        print(f"inline-code: {summary['spans']} span(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['single']} single, "
+              f"{summary['double']} double, "
+              f"{summary['longer']} longer, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_inline_code(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
+def _cmd_entities(args: argparse.Namespace) -> int:
+    """Inventory Markdown/HTML entities in PATH and check health.
+
+    Every entity in every Markdown file under PATH (a single
+    Markdown file, one skill folder, or a library directory)
+    is listed with its line, column, kind (named, numeric, or
+    hex), text as written, and decoded character, and the
+    entities are checked per file: an unknown named entity
+    (&foo;), a malformed numeric/hex entity (&#;, &#xZZ;,
+    &#12a;, &123;, an out-of-range code point), a missing
+    semicolon where one was clearly intended (&copy, &#169),
+    and a bare ampersand that should be &amp; (Tom & Jerry)
+    are issues. Ordinary prose stays clean: M&E and R&D are
+    abbreviations, a query string (?a=1&b=2) in a link
+    destination, autolink, bare URL, reference definition, or
+    href/src attribute is a URL, and && is an operator.
+    Frontmatter, fenced code, inline code, HTML comments,
+    and escaped ampersands are skipped. Symlinks are never
+    followed, caches excluded. Without -o nothing is written;
+    -o FILE writes the text (or --json) report atomically and
+    refuses to overwrite a scanned source file. Exit 1 when a
+    file cannot be read or PATH is bad; --strict also exits 1
+    when any issue exists, for CI.
+    """
+    report = build_entities(args.path)
+    if args.output:
+        destination = write_entities(report, args.output,
+                                     as_json=args.json)
+        summary = report.summary
+        print(f"entities: {summary['entities']} entities in "
+              f"{summary['files']} file(s), "
+              f"{summary['named']} named, "
+              f"{summary['numeric']} numeric, "
+              f"{summary['hex']} hex, "
+              f"{summary['valid']} valid, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_entities(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -2307,7 +2399,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -3104,6 +3196,50 @@ def build_parser() -> argparse.ArgumentParser:
     p_emphasis.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_emphasis.set_defaults(func=_cmd_emphasis)
+
+    p_inline_code = sub.add_parser(
+        "inline-code",
+        help="inventory Markdown inline code in a Markdown file, "
+             "skill, or library and check span health "
+             "(unbalanced backticks, empty code spans, and spans "
+             "crossing blank lines reported)")
+    p_inline_code.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_inline_code.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any inline-code issue exists (CI)")
+    p_inline_code.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_inline_code.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_inline_code.set_defaults(func=_cmd_inline_code)
+
+    p_entities = sub.add_parser(
+        "entities",
+        help="inventory Markdown/HTML entities in a Markdown "
+             "file, skill, or library and check entity health "
+             "(unknown names, malformed numeric/hex forms, "
+             "missing semicolons, and bare ampersands reported)")
+    p_entities.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_entities.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any entity issue exists (CI)")
+    p_entities.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_entities.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_entities.set_defaults(func=_cmd_entities)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",
