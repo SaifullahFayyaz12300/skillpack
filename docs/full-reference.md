@@ -1813,6 +1813,72 @@ autolinks, uri, email, bare URLs, bare emails, empty,
 valid, malformed, invalid emails, files without
 autolinks, files with issues, issues, and errors.
 
+### Check Markdown math
+
+```bash
+skillpack math skills/my-skill            # every Markdown file in a skill
+skillpack math ./skills                   # every skill in a library
+skillpack math skills/my-skill/SKILL.md   # one Markdown file
+skillpack math ./skills --strict          # exit 1 if any math issue exists
+skillpack math ./skills --json            # machine-readable report
+skillpack math ./skills -o math.txt       # write the report to a file
+# ./skills (library): 12 file(s), 5 span(s), 3 inline, 2 display, 0 longer, 1 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 5 span(s), 3 issue(s)
+#   line 9 $ 'x + y' [inline]
+#   lines 11-13 $$ 'x^2' [display]
+#   line 15 $ '' [inline] [empty]
+```
+
+`math` looks closely at the formulas in the prose — inline
+`$x + y$` and display `$$x^2$$` — where one missing dollar
+turns the rest of a paragraph into an equation or leaves
+the dollars standing as literal text. Every span in every
+Markdown file under a skill folder or library (or one
+single `.md` file) is listed with its line range, column,
+delimiter, kind (inline, display, or longer), and text.
+Inline math may wrap across a line break inside its
+paragraph and display math may run over many lines, blank
+lines included. Issues cover an unbalanced delimiter
+(`$$x + y` with no closing `$$`, `$x + y` with no closing
+`$`, or a stray `x + y$`), an empty span (`$$$$`, `$$ $$`,
+`$ $`), an inline span crossing a blank line, spaces just
+inside inline delimiters (`$ x + y$`, `$x + y $` — strict
+renderers leave those dollars standing, while display math
+may be padded), and a delimiter run longer than `$$`
+(`$$$x$$$`; `$$$$` standing alone is an empty display
+span). Plain currency stays clean, by a stated rule: a
+closing `$` immediately followed by a digit never closes
+inline math, so `$5 and $10`, `$5-$10`, and `from $5 to
+$10` are amounts; a lone amount (`$5`, `$5.00`, `$1,000`,
+`$5k`, `$5 million`) is money; and a digit-led dollar whose
+would-be span is an amount followed by prose (`$5 and
+$x$`) is money while the second pair is math. A tight
+digit-led span is a formula, because currency needs no
+closing dollar: `$5$`, `$2x + 1$`, and `$3.14$` are math,
+and a spaced digit-led expression (`$ 2 + 2 $`) is spaced
+math. Variable mentions (`$HOME and $PATH`, `$name and
+$other`, `$HOME/bin`), a lone `$` sign in prose, and an
+amount with the sign after it (`5$`) are not math.
+Frontmatter, fenced code blocks, inline code, HTML
+comments, link destinations and other URLs, and
+backslash-escaped dollars (`\$5`, and `\$` inside a
+formula) are skipped, while a comment shown as inline code
+stays text. Symlinks are never followed and caches are
+excluded. A file that cannot be read as UTF-8 is reported
+as an error on that file without stopping the rest.
+Without `-o` nothing is written; `-o FILE` writes the
+report (or the `--json` report) atomically — temporary
+file, then rename, keeping an existing file's permissions,
+refusing a symlinked destination and refusing to overwrite
+any scanned source file. Exit code: 0 normally, 1 on a read
+error or a bad `PATH` (and with `--strict`, on any issue);
+`--json` emits `{path, kind, summary, files}` with each
+file's spans (source, line/end line, column, delimiter,
+kind, text, chars, empty flag) and issues, the summary
+counting files, spans, inline, display, longer, empty,
+unbalanced, blank-line spans, spaced, overlong delimiters,
+files without math, files with issues, issues, and errors.
+
 ### Show one installed skill
 
 ```bash
@@ -2158,7 +2224,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_autolinks, build_blockquotes, build_catalog, build_emphasis, build_entities, build_strikethrough, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_autolinks, build_blockquotes, build_math, build_catalog, build_emphasis, build_entities, build_strikethrough, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -2211,6 +2277,7 @@ inline_code_report = build_inline_code("./skills")  # inline-code health: unbala
 entity_report = build_entities("./skills")  # entity health: unknown/malformed/missing-semicolon/bare ampersands
 struck_report = build_strikethrough("./skills")  # strikethrough health: unbalanced/empty/blank-line/spaced/single-tilde/overlong
 autolink_report = build_autolinks("./skills")  # autolink health: empty/malformed/invalid-email/bare-url/bare-email
+math_report = build_math("./skills")  # math health: unbalanced/empty/blank-line/spaced/overlong, currency left alone
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])

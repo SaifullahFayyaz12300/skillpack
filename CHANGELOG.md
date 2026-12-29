@@ -4,6 +4,69 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.59.0] - 2026-12-29
+
+### Added
+
+- `skillpack math PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown math in a single `.md`/`.markdown`
+  file, one skill folder, or a library directory and
+  checks the formulas in the prose — inline `$x + y$` and
+  display `$$x^2$$` — where one missing dollar turns the
+  rest of a paragraph into an equation or leaves the
+  dollars standing as literal text. Each span is listed
+  with its line range, column, delimiter, kind (inline,
+  display, or longer), and text; inline math may wrap
+  across a line break inside its paragraph and display
+  math may run over many lines, blank lines included.
+  Defects are issues with line numbers: an unbalanced
+  delimiter (`$$x + y` with no closing `$$`, `$x + y` with
+  no closing `$`, or a stray `x + y$`), an empty span
+  (`$$$$`, `$$ $$`, `$ $`), an inline span crossing a
+  blank line, spaces just inside inline delimiters
+  (`$ x + y$`, `$x + y $`, `$ x + y $` — strict renderers
+  leave those dollars standing, while display math may be
+  padded), and a delimiter run longer than `$$`
+  (`$$$x$$$`; `$$$$` standing alone is an empty display
+  span). Plain currency stays clean, by a stated rule: a
+  closing `$` immediately followed by a digit never closes
+  inline math, so `$5 and $10`, `$5-$10`, and `from $5 to
+  $10` are amounts; a lone amount (`$5`, `$5.00`, `$1,000`,
+  `$5k`, `$5 million`) is money; and a digit-led dollar
+  whose would-be span is an amount followed by prose
+  (`$5 and $x$`) is money while the second pair is math.
+  A tight digit-led span is a formula, because currency
+  needs no closing dollar: `$5$`, `$2x + 1$`, and `$3.14$`
+  are math, and a spaced digit-led expression (`$ 2 + 2 $`)
+  is spaced math. Variable mentions (`$HOME and $PATH`,
+  `$name and $other`, `$HOME/bin`), a lone `$` sign in
+  prose, and an amount with the sign after it (`5$`) are
+  not math. Frontmatter, fenced code blocks, inline code,
+  HTML comments, link destinations and other URLs, and
+  backslash-escaped dollars (`\$5`, and `\$` inside a
+  formula) are skipped, while a comment shown as inline
+  code stays text. Symlinks are never followed and caches
+  are excluded; a file that is not valid UTF-8 is an error
+  on that file only, while a missing path, non-Markdown
+  file, symlinked `PATH`, or library with no skill folders
+  fails the command. Without `-o` nothing is written;
+  `-o FILE` writes the text (or `--json`) report atomically
+  (temporary file then rename, existing permissions kept,
+  parent folders created) with a one-line summary, refusing
+  a symlinked destination and refusing to overwrite any
+  scanned source file. Exit codes mirror the sibling
+  commands: 0 normally, 1 on a read error or bad `PATH`, and
+  `--strict` exits 1 on any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file spans (source,
+  line/end line, column, delimiter, kind, text, chars,
+  empty flag) and issues, the summary counting files,
+  spans, inline, display, longer, empty, unbalanced,
+  blank-line spans, spaced, overlong delimiters, files
+  without math, files with issues, issues, and errors.
+  Library API: `build_math`, `check_math`, `render_math`,
+  `write_math`, `MATH_KINDS`, and the `MathSpan`/
+  `MathIssue`/`MathFile`/`MathReport` types.
+
 ## [0.58.0] - 2026-12-29
 
 ### Added

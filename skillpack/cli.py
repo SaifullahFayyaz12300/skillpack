@@ -45,6 +45,7 @@ from .lint import lint_skills
 from .links import build_links, render_links, write_links
 from .lists import build_lists, render_lists, write_lists
 from .lockfile import forget_install, read_lock
+from .math import build_math, render_math, write_math
 from .outline import DEFAULT_OUTLINE_MAX_DEPTH, build_outline, render_outline
 from .outdated import check_outdated
 from .pack import archive_sha256, inspect_archive, pack_skill
@@ -1803,6 +1804,59 @@ def _cmd_autolinks(args: argparse.Namespace) -> int:
         return 1
     return 1 if args.strict and report.any_issues else 0
 
+def _cmd_math(args: argparse.Namespace) -> int:
+    """Inventory Markdown math in PATH and check health.
+
+    Every math span in every Markdown file under PATH (a
+    single Markdown file, one skill folder, or a library
+    directory) is listed with its line range, column,
+    delimiter, kind (inline, display, or longer), and text,
+    and the spans are checked per file: an unbalanced
+    delimiter ($$x + y with no closing $$, $x + y with no
+    closing $, or a stray x + y$), an empty span ($$$$,
+    $$ $$, $ $), an inline span crossing a blank line,
+    spaces just inside inline delimiters ($ x + y$,
+    $x + y $ — strict renderers leave those dollars
+    standing), and a delimiter run longer than $$ ($$$x$$$)
+    are issues. Plain currency stays clean: a closing $
+    immediately followed by a digit never closes inline
+    math, so $5 and $10 and $5-$10 are amounts, a lone
+    amount ($5.00, $1,000, $5 million) is money, and a
+    digit-led dollar whose would-be span is an amount
+    followed by prose ($5 and $x$) is money while the
+    second pair is math; a tight digit-led span ($5$,
+    $2x + 1$) is a formula, because currency needs no
+    closing dollar. Variable mentions ($HOME and $PATH,
+    $name and $other), frontmatter, fenced code, inline
+    code, HTML comments, URLs, and escaped dollars are
+    skipped. Symlinks are never followed, caches excluded.
+    Without -o nothing is written; -o FILE writes the text
+    (or --json) report atomically and refuses to overwrite
+    a scanned source file. Exit 1 when a file cannot be
+    read or PATH is bad; --strict also exits 1 when any
+    issue exists, for CI.
+    """
+    report = build_math(args.path)
+    if args.output:
+        destination = write_math(report, args.output,
+                                as_json=args.json)
+        summary = report.summary
+        print(f"math: {summary['spans']} span(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['inline']} inline, "
+              f"{summary['display']} display, "
+              f"{summary['longer']} longer, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_math(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
 
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
@@ -2506,7 +2560,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventory Markdown strikethrough and check it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventory Markdown autolinks and check them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventory Markdown strikethrough and check it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventory Markdown autolinks and check them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses, inventory Markdown math and check it for unbalanced delimiters, empty spans, inline spans crossing blank lines, spaces just inside inline delimiters, and overlong delimiter runs, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -3393,6 +3447,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_autolinks.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_autolinks.set_defaults(func=_cmd_autolinks)
+
+    p_math = sub.add_parser(
+        "math",
+        help="inventory Markdown math in a Markdown "
+             "file, skill, or library and check its "
+             "health (unbalanced delimiters, empty spans, "
+             "inline spans crossing blank lines, spaces "
+             "just inside inline delimiters, and overlong "
+             "delimiter runs reported; plain currency "
+             "amounts left alone)")
+    p_math.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_math.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any math issue exists (CI)")
+    p_math.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_math.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_math.set_defaults(func=_cmd_math)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",
