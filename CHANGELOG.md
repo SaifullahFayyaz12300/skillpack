@@ -4,6 +4,69 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.60.0] - 2026-12-29
+
+### Added
+
+- `skillpack highlights PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown highlights in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the marked text in the prose —
+  `==key point==` — where one missing equals sign leaves
+  the markers standing as literal text or pairs with a
+  later `==` and highlights half the paragraph. Each span
+  is listed with its line range, column, marker, kind
+  (double or longer), and text; nesting works as renderers
+  treat it (`==outer ==inner== outer==` is two spans),
+  highlighted text may sit inside a word
+  (`un==marked==done`), and a span may wrap across a line
+  break inside its paragraph. Defects are issues with line
+  numbers: an unbalanced marker (`==key point` with no
+  close, or a stray `key point==`), an empty span (`====`
+  standing alone, or `== ==`), a span crossing a blank
+  line, markers with a space against the text (`== key==`,
+  `==key ==`, `== key ==` — strict renderers leave those
+  equals signs standing), and a marker run longer than
+  `==` (`===key===`; `====` standing alone is an empty
+  span). A single `=` is always left alone: an assignment
+  or comparison (`x = 1`, `a = b`), a setext heading
+  underline (a line of nothing but equals signs under a
+  title), and any other lone equals sign never pair up.
+  Ordinary double equals stay clean too, by a stated rule:
+  an unpaired `==` with spaces on both sides and a word
+  before it on the line is a comparison (`a == b`, and the
+  strict `a === b`), not a highlight missing its close,
+  and an operator spelling such as `!==`, `<==`, or `==>`
+  is code, not markup — while a spaced pair (`== key ==`)
+  is still a spaced highlight, because comparisons need no
+  closing marker. Frontmatter, fenced code blocks, inline
+  code, HTML comments, link destinations and other URLs,
+  and backslash-escaped equals signs (`\==not marked\==`)
+  are skipped, while a comment shown as inline code stays
+  text. Symlinks are never followed and caches are
+  excluded; a file that is not valid UTF-8 is an error on
+  that file only, while a missing path, non-Markdown file,
+  symlinked `PATH`, or library with no skill folders fails
+  the command. Without `-o` nothing is written; `-o FILE`
+  writes the text (or `--json`) report atomically
+  (temporary file then rename, existing permissions kept,
+  parent folders created) with a one-line summary, refusing
+  a symlinked destination and refusing to overwrite any
+  scanned source file. Exit codes mirror the sibling
+  commands: 0 normally, 1 on a read error or bad `PATH`, and
+  `--strict` exits 1 on any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file spans (source,
+  line/end line, column, marker, kind, text, words, empty
+  flag) and issues, the summary counting files, spans,
+  double, longer, empty, unbalanced, blank-line spans,
+  spaced, overlong markers, files without highlights,
+  files with issues, issues, and errors. Library API:
+  `build_highlights`, `check_highlights`,
+  `render_highlights`, `write_highlights`,
+  `HIGHLIGHT_KINDS`, and the `HighlightSpan`/
+  `HighlightIssue`/`HighlightsFile`/`HighlightsReport`
+  types.
+
 ## [0.59.0] - 2026-12-29
 
 ### Added

@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, inventories Markdown blockquotes and checks them for empty quotes, nesting depth jumps, markers run into their text, and unknown or misplaced GitHub alert markers, inventories Markdown emphasis and checks it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventories Markdown inline code and checks it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventories Markdown/HTML entities and checks them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventories Markdown strikethrough and checks it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventories Markdown autolinks and checks them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses in prose, inventories Markdown math and checks it for unbalanced delimiters, empty spans, inline spans crossing blank lines, spaces just inside inline delimiters, and overlong delimiter runs, leaving plain currency amounts alone, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, inventories Markdown blockquotes and checks them for empty quotes, nesting depth jumps, markers run into their text, and unknown or misplaced GitHub alert markers, inventories Markdown emphasis and checks it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventories Markdown inline code and checks it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventories Markdown/HTML entities and checks them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventories Markdown strikethrough and checks it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventories Markdown autolinks and checks them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses in prose, inventories Markdown math and checks it for unbalanced delimiters, empty spans, inline spans crossing blank lines, spaces just inside inline delimiters, and overlong delimiter runs, leaving plain currency amounts alone, inventories Markdown highlights and checks them for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, and overlong marker runs, leaving single equals signs alone, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,7 +18,7 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.59.0"
+__version__ = "0.60.0"
 
 from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
                       AnchorsFile, AnchorsReport, ExplicitAnchor,
@@ -83,6 +83,11 @@ from .lists import (ListIssue, ListItem, ListsFile, ListsReport,
                     build_lists, check_lists, render_lists,
                     write_lists)
 from .lockfile import LOCK_FILENAME, LockEntry, forget_install, hash_skill_files, read_lock, record_install, rename_install
+from .highlights import (HIGHLIGHT_KINDS, HighlightIssue,
+                         HighlightSpan, HighlightsFile,
+                         HighlightsReport, build_highlights,
+                         check_highlights, render_highlights,
+                         write_highlights)
 from .math import (MATH_KINDS, MathFile, MathIssue, MathReport,
                    MathSpan, build_math, check_math, render_math,
                    write_math)
@@ -263,6 +268,11 @@ __all__ = [
     "LockEntry",
     "MarkdownImage",
     "MARKER_KINDS",
+    "HIGHLIGHT_KINDS",
+    "HighlightIssue",
+    "HighlightSpan",
+    "HighlightsFile",
+    "HighlightsReport",
     "MATH_KINDS",
     "MathFile",
     "MathIssue",
@@ -351,6 +361,7 @@ __all__ = [
     "build_images",
     "build_inline_code",
     "build_links",
+    "build_highlights",
     "build_math",
     "build_lists",
     "build_index",
@@ -366,6 +377,7 @@ __all__ = [
     "check_headings",
     "check_inline_code",
     "check_links",
+    "check_highlights",
     "check_math",
     "check_lists",
     "config_path",
@@ -416,6 +428,7 @@ __all__ = [
     "render_images",
     "render_inline_code",
     "render_links",
+    "render_highlights",
     "render_math",
     "render_lists",
     "render_outline",
@@ -487,6 +500,7 @@ __all__ = [
     "write_inline_code",
     "write_index",
     "write_links",
+    "write_highlights",
     "write_math",
     "write_lists",
 ]
