@@ -4,6 +4,122 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.58.0] - 2026-12-29
+
+### Added
+
+- `skillpack autolinks PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown autolinks in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the one link spelling a writer types
+  from memory — `<https://…>`, `<name@example.com>` —
+  where one slip leaves literal angle brackets standing
+  for every reader, while a bare `https://…` or
+  `name@example.com` in prose only becomes a link in some
+  renderers. Each entry is listed with its line, column,
+  text as written, kind (uri, email, bare-url, bare-email,
+  or empty), target, and whether it is a well-formed
+  spelling. Defects are issues with line numbers: an empty
+  pair of brackets (`<>`), a malformed angle autolink (a
+  missing scheme `<example.com>` or `<www.example.com>`, a
+  space inside `<https://example.com/a b>`, a missing
+  closing bracket `<https://example.com`, a scheme with
+  no address after it `<https:>`, `<https://>`), an
+  invalid email autolink (`<name@example>` with no dot in
+  the domain, `<name@>`, `<@example.com>`,
+  `<na..me@example.com>`, `<name@-example.com>`, a space
+  around the `@`, `<mailto:not-an-email>`), a bare URL in
+  prose (`https://example.com`, `www.example.com`,
+  `mailto:name@example.com`), and a bare email address in
+  prose, each with the portable spelling to write instead.
+  Ordinary angle brackets stay clean: a template
+  placeholder (`<character name>`, `<age, build, hair>`,
+  `<file/path>`), a comparison (`a < b`, `<3s`), a generic
+  (`List<String>`), an HTML tag and its attributes, and a
+  bare domain with no `www.` are not autolinks, and
+  existing proper links and images, reference links and
+  definitions, and a shortcut reference whose text is the
+  address itself are never flagged. Frontmatter, fenced
+  code blocks, inline code, HTML comments, and
+  backslash-escaped brackets are skipped, while a comment
+  shown as inline code stays text. Symlinks are never
+  followed and caches are excluded; a file that is not
+  valid UTF-8 is an error on that file only, while a
+  missing path, non-Markdown file, symlinked `PATH`, or
+  library with no skill folders fails the command. Without
+  `-o` nothing is written; `-o FILE` writes the text (or
+  `--json`) report atomically (temporary file then rename,
+  existing permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit codes
+  mirror the sibling commands: 0 normally, 1 on a read error
+  or bad `PATH`, and `--strict` exits 1 on any issue for CI.
+  `--json` emits `{path, kind, summary, files}`: per-file
+  autolinks (source, line, column, text, kind, target,
+  valid flag) and issues, the summary counting files,
+  autolinks, uri, email, bare URLs, bare emails, empty,
+  valid, malformed, invalid emails, files without
+  autolinks, files with issues, issues, and errors.
+  Library API: `build_autolinks`, `check_autolinks`,
+  `render_autolinks`, `write_autolinks`, `AUTOLINK_KINDS`,
+  and the `Autolink`/`AutolinkIssue`/`AutolinksFile`/
+  `AutolinksReport` types.
+
+## [0.57.0] - 2026-12-29
+
+### Added
+
+- `skillpack strikethrough PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown strikethrough in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the struck text inside the prose —
+  the superseded instruction a writer crossed out instead of
+  deleting, where one missing tilde leaves the old step
+  standing as if it were current. Each span is listed with
+  its line range, column, marker, kind (single, double, or
+  longer), and text, with nesting and intraword spans
+  (``un~~struck~~done``) read as renderers treat them.
+  Defects are issues with line numbers: a marker that never
+  pairs up (``~~old`` with no close, or a stray ``old~~``),
+  an empty span (``~~~~`` standing alone, ``~~ ~~``), a span
+  crossing a blank line, markers with a space against the
+  text (``~~ old~~``, ``~~old ~~``, ``~~ old ~~`` — strict
+  renderers leave those tildes standing), a marker run
+  longer than ``~~`` (``~~~old~~~`` inline), and a paired
+  single tilde hugging a word on one line (``~old~`` — some
+  renderers strike it, some show a subscript, some leave
+  the tildes standing, so ``~~old~~`` is the spelling that
+  travels). Ordinary tildes stay clean: an approximation
+  (``~10s``, ``~5 to ~10``), a range (``5~10``), a home path
+  (``~/bin``), an intraword subscript (``H~2~O``), and a
+  ``~~~`` fence are not strikethrough. Frontmatter, fenced
+  code blocks, inline code (code inside a struck span stays
+  part of its text), HTML comments, link destinations and
+  other URLs, and backslash-escaped tildes are skipped,
+  while a comment shown as inline code stays text. Symlinks
+  are never followed and caches are excluded; a file that
+  is not valid UTF-8 is an error on that file only, while a
+  missing path, non-Markdown file, symlinked `PATH`, or
+  library with no skill folders fails the command. Without
+  `-o` nothing is written; `-o FILE` writes the text (or
+  `--json`) report atomically (temporary file then rename,
+  existing permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit codes
+  mirror the sibling commands: 0 normally, 1 on a read error
+  or bad `PATH`, and `--strict` exits 1 on any issue for CI.
+  `--json` emits `{path, kind, summary, files}`: per-file
+  spans (source, line/end line, column, marker, kind, text,
+  words, empty flag) and issues, the summary counting files,
+  spans, single, double, longer, empty, unbalanced,
+  blank-line spans, spaced, single-tilde, overlong markers,
+  files without strikethrough, files with issues, issues,
+  and errors. Library API: `build_strikethrough`,
+  `check_strikethrough`, `render_strikethrough`,
+  `write_strikethrough`, `STRIKETHROUGH_KINDS`, and the
+  `StrikethroughSpan`/`StrikethroughIssue`/
+  `StrikethroughFile`/`StrikethroughReport` types.
+
 ## [0.56.0] - 2026-12-28
 
 ### Added

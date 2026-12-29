@@ -6,7 +6,7 @@ frontmatter (``name`` and ``description``, optional ``version``/
 skillpack scaffolds, validates, lints, lists, shows, counts declared tags, recommends related skills, finds near-duplicate skills, measures completeness coverage,
 renders an HTML catalog of the library, renders a Markdown index table for a README, generates a README for a skill or every skill in a library, formats SKILL.md frontmatter into one canonical shape, views and edits one skill's frontmatter fields, generates a Markdown table of contents from SKILL.md headings,
  renders a skill as one paste-ready prompt with supporting files inlined,
-draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, inventories Markdown blockquotes and checks them for empty quotes, nesting depth jumps, markers run into their text, and unknown or misplaced GitHub alert markers, inventories Markdown emphasis and checks it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventories Markdown inline code and checks it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventories Markdown/HTML entities and checks them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
+draws a skill or library as a visual tree with valid/invalid marks, inventories and checks every Markdown link (relative, external, anchor-only, mailto, other schemes, with broken-target and reference defects), outlines headings with per-section word counts, extracts fenced code blocks with source, line range, and language, extracts Markdown tables with alignments, rows, and defect issues, extracts Markdown image references with alt-text and broken-local checks, inventories TODO/FIXME/XXX/HACK/NOTE work markers with file, line, owner, and context, verifies internal #anchor links against actual headings with GitHub slug rules and duplicate-heading reports, inventories Markdown footnotes and checks every reference against its definition, inventories Markdown headings and checks heading hierarchy for skipped levels, multiple h1s, and empty headings, inventories Markdown lists and checks them for empty items, ordered numbering breaks, mixed bullet markers, and checkbox defects, inventories Markdown blockquotes and checks them for empty quotes, nesting depth jumps, markers run into their text, and unknown or misplaced GitHub alert markers, inventories Markdown emphasis and checks it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventories Markdown inline code and checks it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventories Markdown/HTML entities and checks them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventories Markdown strikethrough and checks it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventories Markdown autolinks and checks them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses in prose, finds duplicate file contents by hash with wasted bytes, changelogs what changed between two library snapshots, finds, previews, installs, updates, pins known-good versions against updates, bumps
 skill versions, checks
 for outdated skills, health-checks, packs, inspects, diffs, exports,
 imports, configures, renames, removes, prunes junk from, measures, audits, verifies
@@ -18,13 +18,17 @@ local registry index) so they can be shared and reused across AI tools,
 and generates shell completions for its own CLI.
 """
 
-__version__ = "0.56.0"
+__version__ = "0.58.0"
 
 from .anchors import (AnchorHeading, AnchorIssue, AnchorLink,
                       AnchorsFile, AnchorsReport, ExplicitAnchor,
                       build_anchors, extract_anchors,
                       render_anchors, write_anchors)
 from .audit import AuditReport, SkillAudit, audit
+from .autolinks import (AUTOLINK_KINDS, Autolink, AutolinkIssue,
+                        AutolinksFile, AutolinksReport,
+                        build_autolinks, check_autolinks,
+                        render_autolinks, write_autolinks)
 from .blockquotes import (ALERT_TYPES, Blockquote, BlockquoteIssue,
                           BlockquotesFile, BlockquotesReport,
                           build_blockquotes, check_blockquotes,
@@ -115,6 +119,15 @@ from .related import RelatedReport, RelatedSkill, related_skills
 from .rename import RenameResult, rename_skill
 from .show import SkillDetail, SkillFile, show_skill
 from .stats import LibraryStats, SkillStats, library_stats
+from .strikethrough import (STRIKETHROUGH_KINDS,
+                            StrikethroughFile,
+                            StrikethroughIssue,
+                            StrikethroughReport,
+                            StrikethroughSpan,
+                            build_strikethrough,
+                            check_strikethrough,
+                            render_strikethrough,
+                            write_strikethrough)
 from .tables import (MarkdownTable, TableIssue, TablesFile,
                      TablesReport, build_tables, extract_tables,
                      render_tables, write_tables)
@@ -142,6 +155,11 @@ __all__ = [
     "AnchorsReport",
     "ArchiveInfo",
     "AuditReport",
+    "AUTOLINK_KINDS",
+    "Autolink",
+    "AutolinkIssue",
+    "AutolinksFile",
+    "AutolinksReport",
     "Blockquote",
     "BlockquoteIssue",
     "BlockquotesFile",
@@ -179,6 +197,11 @@ __all__ = [
     "EntitiesReport",
     "Entity",
     "EntityIssue",
+    "STRIKETHROUGH_KINDS",
+    "StrikethroughFile",
+    "StrikethroughIssue",
+    "StrikethroughReport",
+    "StrikethroughSpan",
     "EmphasisFile",
     "EmphasisIssue",
     "EmphasisReport",
@@ -305,9 +328,11 @@ __all__ = [
     "bump_version",
     "audit",
     "build_anchors",
+    "build_autolinks",
     "build_blockquotes",
     "build_emphasis",
     "build_entities",
+    "build_strikethrough",
     "build_catalog",
     "build_codeblocks",
     "build_footnotes",
@@ -323,9 +348,11 @@ __all__ = [
     "build_outline",
     "build_tables",
     "build_todos",
+    "check_autolinks",
     "check_blockquotes",
     "check_emphasis",
     "check_entities",
+    "check_strikethrough",
     "check_outdated",
     "check_headings",
     "check_inline_code",
@@ -371,9 +398,11 @@ __all__ = [
     "registry_path",
     "related_skills",
     "render_anchors",
+    "render_autolinks",
     "render_blockquotes",
     "render_emphasis",
     "render_entities",
+    "render_strikethrough",
     "render_images",
     "render_inline_code",
     "render_links",
@@ -428,9 +457,11 @@ __all__ = [
     "verify_library",
     "verify_paths",
     "write_anchors",
+    "write_autolinks",
     "write_blockquotes",
     "write_emphasis",
     "write_entities",
+    "write_strikethrough",
     "write_catalog",
     "write_codeblocks",
     "write_footnotes",

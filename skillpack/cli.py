@@ -10,6 +10,8 @@ from pathlib import Path
 from . import __version__
 from .anchors import build_anchors, render_anchors, write_anchors
 from .audit import audit
+from .autolinks import (build_autolinks, render_autolinks,
+                        write_autolinks)
 from .blockquotes import (build_blockquotes, render_blockquotes,
                           write_blockquotes)
 from .bump import BUMP_PARTS, bump_skills
@@ -56,6 +58,9 @@ from .related import DEFAULT_LIMIT, related_skills
 from .rename import rename_skill
 from .show import show_skill
 from .stats import library_stats
+from .strikethrough import (build_strikethrough,
+                            render_strikethrough,
+                            write_strikethrough)
 from .tables import build_tables, render_tables, write_tables
 from .tags import library_tags
 from .toc import DEFAULT_TOC_MAX_DEPTH, generate_toc
@@ -1697,6 +1702,108 @@ def _cmd_entities(args: argparse.Namespace) -> int:
     return 1 if args.strict and report.any_issues else 0
 
 
+def _cmd_strikethrough(args: argparse.Namespace) -> int:
+    """Inventory Markdown strikethrough in PATH and check health.
+
+    Every strikethrough span in every Markdown file under
+    PATH (a single Markdown file, one skill folder, or a
+    library directory) is listed with its line range, column,
+    marker, kind (single, double, or longer), and text, and
+    the spans are checked per file: a marker that never pairs
+    up (~~old with no close, or a stray old~~), an empty span
+    (~~~~ standing alone, ~~ ~~), a span crossing a blank
+    line, markers with a space against the text (~~ old~~,
+    which strict renderers leave literal), a marker run
+    longer than ~~ (~~~old~~~ inline), and a paired single
+    tilde hugging a word (~old~, which some renderers strike,
+    some show as a subscript, and some leave standing) are
+    issues. Ordinary tildes stay clean: an approximation
+    (~10s, ~5 to ~10), a range (5~10), a home path (~/bin),
+    and an intraword subscript (H~2~O) are not
+    strikethrough. Frontmatter, fenced code, inline code,
+    HTML comments, URLs, and escaped tildes are skipped.
+    Symlinks are never followed, caches excluded. Without -o
+    nothing is written; -o FILE writes the text (or --json)
+    report atomically and refuses to overwrite a scanned
+    source file. Exit 1 when a file cannot be read or PATH is
+    bad; --strict also exits 1 when any issue exists, for CI.
+    """
+    report = build_strikethrough(args.path)
+    if args.output:
+        destination = write_strikethrough(report, args.output,
+                                          as_json=args.json)
+        summary = report.summary
+        print(f"strikethrough: {summary['spans']} span(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['double']} double, "
+              f"{summary['single']} single, "
+              f"{summary['longer']} longer, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_strikethrough(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+def _cmd_autolinks(args: argparse.Namespace) -> int:
+    """Inventory Markdown autolinks in PATH and check health.
+
+    Every autolink in every Markdown file under PATH (a
+    single Markdown file, one skill folder, or a library
+    directory) is listed with its line, column, text as
+    written, kind (uri, email, bare-url, bare-email, or
+    empty), target, and whether it is a well-formed
+    spelling, and the entries are checked per file: an
+    empty <> pair, a malformed angle autolink (a missing
+    scheme <example.com>, a space inside
+    <https://example.com/a b>, a missing closing bracket,
+    a scheme with no address after it), an invalid email
+    autolink (<name@example>, <name@>, <mailto:nope>), and
+    a bare URL or email address in prose
+    (https://example.com, www.example.com,
+    name@example.com — linked by some renderers, plain
+    text in others) are issues. Ordinary angle brackets
+    stay clean: a template placeholder (<character name>),
+    a comparison (a < b), a generic (List<String>), and an
+    HTML tag with its attributes are not autolinks, and a
+    bare domain with no www. is left alone. Existing proper
+    links and images, reference links and definitions,
+    frontmatter, fenced code, inline code, HTML comments,
+    and escaped brackets are skipped. Symlinks are never
+    followed, caches excluded. Without -o nothing is
+    written; -o FILE writes the text (or --json) report
+    atomically and refuses to overwrite a scanned source
+    file. Exit 1 when a file cannot be read or PATH is
+    bad; --strict also exits 1 when any issue exists, for
+    CI.
+    """
+    report = build_autolinks(args.path)
+    if args.output:
+        destination = write_autolinks(report, args.output,
+                                      as_json=args.json)
+        summary = report.summary
+        print(f"autolinks: {summary['autolinks']} autolink(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['uri']} uri, "
+              f"{summary['email']} email, "
+              f"{summary['bare_urls']} bare-url, "
+              f"{summary['bare_emails']} bare-email, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_autolinks(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
 
@@ -2399,7 +2506,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventory Markdown strikethrough and check it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventory Markdown autolinks and check them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -3240,6 +3347,52 @@ def build_parser() -> argparse.ArgumentParser:
     p_entities.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_entities.set_defaults(func=_cmd_entities)
+
+    p_strikethrough = sub.add_parser(
+        "strikethrough",
+        help="inventory Markdown strikethrough in a Markdown "
+             "file, skill, or library and check span health "
+             "(unbalanced markers, empty spans, spans "
+             "crossing blank lines, spaced markers, overlong "
+             "marker runs, and paired single tildes reported)")
+    p_strikethrough.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_strikethrough.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any strikethrough issue exists (CI)")
+    p_strikethrough.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_strikethrough.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_strikethrough.set_defaults(func=_cmd_strikethrough)
+
+    p_autolinks = sub.add_parser(
+        "autolinks",
+        help="inventory Markdown autolinks in a Markdown "
+             "file, skill, or library and check their "
+             "health (empty brackets, malformed angle "
+             "forms, invalid email addresses, and bare "
+             "URLs and email addresses reported)")
+    p_autolinks.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_autolinks.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any autolink issue exists (CI)")
+    p_autolinks.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_autolinks.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_autolinks.set_defaults(func=_cmd_autolinks)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

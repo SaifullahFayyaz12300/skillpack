@@ -1690,6 +1690,129 @@ unknown, malformed, missing semicolons, bare ampersands,
 files without entities, files with issues, issues, and
 errors.
 
+### Check Markdown strikethrough
+
+```bash
+skillpack strikethrough skills/my-skill            # every Markdown file in a skill
+skillpack strikethrough ./skills                   # every skill in a library
+skillpack strikethrough skills/my-skill/SKILL.md   # one Markdown file
+skillpack strikethrough ./skills --strict          # exit 1 if any strikethrough issue exists
+skillpack strikethrough ./skills --json            # machine-readable report
+skillpack strikethrough ./skills -o struck.txt     # write the report to a file
+# ./skills (library): 12 file(s), 5 span(s), 3 double, 1 single, 0 longer, 1 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 5 span(s), 3 issue(s)
+#   line 9 ~~ 'old way' [double]
+#   line 11 ~ 'older way' [single]
+#   line 13 ~~ '' [double] [empty]
+```
+
+`emphasis` counts `~~old way~~` as one kind among many;
+`strikethrough` looks closely at the struck text itself —
+the superseded instruction a writer crossed out instead of
+deleting, where one missing tilde leaves the old step
+standing as if it were current. Every span in every
+Markdown file under a skill folder or library (or one
+single `.md` file) is listed with its line range, column,
+marker, kind (single, double, or longer), and text, with
+nesting and intraword spans (`un~~struck~~done`) read as
+renderers treat them. Issues cover a marker that never
+pairs up (`~~old` with no close, or a stray `old~~`), an
+empty span (`~~~~` standing alone, `~~ ~~`), a span
+crossing a blank line, markers with a space against the
+text (`~~ old~~`, `~~old ~~`, `~~ old ~~` — strict
+renderers leave those tildes standing), a marker run
+longer than `~~` (`~~~old~~~` inline), and a paired single
+tilde hugging a word on one line (`~old~` — some renderers
+strike it, some show a subscript, some leave the tildes
+standing, so `~~old~~` is the spelling that travels).
+Ordinary tildes stay clean: an approximation (`~10s`,
+`~5 to ~10`), a range (`5~10`), a home path (`~/bin`), an
+intraword subscript (`H~2~O`), and a `~~~` fence are not
+strikethrough. Frontmatter, fenced code blocks, inline
+code (code inside a struck span stays part of its text),
+HTML comments, link destinations and other URLs, and
+backslash-escaped tildes are skipped, while a comment shown
+as inline code stays text. Symlinks are never followed and
+caches are excluded. A file that cannot be read as UTF-8
+is reported as an error on that file without stopping the
+rest. Without `-o` nothing is written; `-o FILE` writes
+the report (or the `--json` report) atomically — temporary
+file, then rename, keeping an existing file's permissions,
+refusing a symlinked destination and refusing to overwrite
+any scanned source file. Exit code: 0 normally, 1 on a read
+error or a bad `PATH` (and with `--strict`, on any issue);
+`--json` emits `{path, kind, summary, files}` with each
+file's spans (source, line/end line, column, marker, kind,
+text, words, empty flag) and issues, the summary counting
+files, spans, single, double, longer, empty, unbalanced,
+blank-line spans, spaced, single-tilde, overlong markers,
+files without strikethrough, files with issues, issues,
+and errors.
+
+### Check Markdown autolinks
+
+```bash
+skillpack autolinks skills/my-skill            # every Markdown file in a skill
+skillpack autolinks ./skills                   # every skill in a library
+skillpack autolinks skills/my-skill/SKILL.md   # one Markdown file
+skillpack autolinks ./skills --strict          # exit 1 if any autolink issue exists
+skillpack autolinks ./skills --json            # machine-readable report
+skillpack autolinks ./skills -o links.txt      # write the report to a file
+# ./skills (library): 12 file(s), 5 autolink(s), 2 uri, 1 email, 1 bare-url, 1 bare-email, 0 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 5 autolink(s), 3 issue(s)
+#   line 9 '<https://example.com>' [uri]
+#   line 11 '<name@example.com>' [email]
+#   line 13 'https://example.com' [bare-url] [not linked]
+```
+
+`links` inventories every link; `autolinks` looks closely
+at the one spelling a writer types from memory —
+`<https://…>`, `<name@example.com>` — where one slip
+leaves literal angle brackets standing for every reader,
+while a bare `https://…` or `name@example.com` in prose
+only becomes a link in some renderers. Every entry in
+every Markdown file under a skill folder or library (or
+one single `.md` file) is listed with its line, column,
+text as written, kind (uri, email, bare-url, bare-email,
+or empty), target, and whether it is a well-formed
+spelling. Issues cover an empty pair of brackets (`<>`),
+a malformed angle autolink (a missing scheme
+`<example.com>` or `<www.example.com>`, a space inside
+`<https://example.com/a b>`, a missing closing bracket, a
+scheme with no address after it), an invalid email
+autolink (`<name@example>`, `<name@>`,
+`<na..me@example.com>`, a space around the `@`,
+`<mailto:not-an-email>`), a bare URL in prose
+(`https://example.com`, `www.example.com`,
+`mailto:name@example.com`), and a bare email address in
+prose, each with the portable spelling to write instead.
+Ordinary angle brackets stay clean: a template
+placeholder (`<character name>`, `<age, build, hair>`,
+`<file/path>`), a comparison (`a < b`, `<3s`), a generic
+(`List<String>`), an HTML tag and its attributes, and a
+bare domain with no `www.` are not autolinks, and
+existing proper links and images, reference links and
+definitions, and a shortcut reference whose text is the
+address itself are never flagged. Frontmatter, fenced
+code blocks, inline code, HTML comments, and
+backslash-escaped brackets are skipped, while a comment
+shown as inline code stays text. Symlinks are never
+followed and caches are excluded. A file that cannot be
+read as UTF-8 is reported as an error on that file
+without stopping the rest. Without `-o` nothing is
+written; `-o FILE` writes the report (or the `--json`
+report) atomically — temporary file, then rename, keeping
+an existing file's permissions, refusing a symlinked
+destination and refusing to overwrite any scanned source
+file. Exit code: 0 normally, 1 on a read error or a bad
+`PATH` (and with `--strict`, on any issue); `--json`
+emits `{path, kind, summary, files}` with each file's
+autolinks (source, line, column, text, kind, target,
+valid flag) and issues, the summary counting files,
+autolinks, uri, email, bare URLs, bare emails, empty,
+valid, malformed, invalid emails, files without
+autolinks, files with issues, issues, and errors.
+
 ### Show one installed skill
 
 ```bash
@@ -2035,7 +2158,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_blockquotes, build_catalog, build_emphasis, build_entities, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_autolinks, build_blockquotes, build_catalog, build_emphasis, build_entities, build_strikethrough, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -2086,6 +2209,8 @@ quote_report = build_blockquotes("./skills")  # quote health: empty/depth/spacin
 emphasis_report = build_emphasis("./skills")  # emphasis health: unbalanced/empty/blank-line spans
 inline_code_report = build_inline_code("./skills")  # inline-code health: unbalanced/empty/blank-line spans
 entity_report = build_entities("./skills")  # entity health: unknown/malformed/missing-semicolon/bare ampersands
+struck_report = build_strikethrough("./skills")  # strikethrough health: unbalanced/empty/blank-line/spaced/single-tilde/overlong
+autolink_report = build_autolinks("./skills")  # autolink health: empty/malformed/invalid-email/bare-url/bare-email
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])
