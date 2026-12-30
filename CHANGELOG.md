@@ -4,6 +4,63 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.63.0] - 2026-12-30
+
+### Added
+
+- `skillpack kbd PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown `<kbd>` keyboard keys in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the shortcut tags in the prose —
+  `<kbd>Ctrl</kbd>+<kbd>C</kbd>` — where one missing
+  `</kbd>` leaves the rest of the paragraph styled as a
+  key. Each span is listed with its line range, column,
+  opening tag as written, kind (plain or attributed),
+  attributes, and text; a span may wrap across a line
+  break inside its paragraph, and markup inside a span
+  contributes its plain text. Tag names are
+  case-insensitive, as in HTML (`<KBD>`, `<Kbd>` count),
+  and well-formed attributes are allowed by stated rule
+  and recorded (`<kbd class="key">`). Defects are issues
+  with line numbers: an unbalanced tag (`<kbd>Ctrl` with
+  no close, or a stray `</kbd>`), an empty span
+  (`<kbd></kbd>`, `<kbd> </kbd>`), a span crossing a
+  blank line, a `<kbd>` nested inside another `<kbd>`
+  (one key per span keeps shortcuts portable), content
+  over 32 characters of plain text (a key name, not a
+  sentence), and malformed tags (self-closing `<kbd/>`,
+  a spaced `< kbd>` or `</ kbd>`, ill-formed attributes
+  such as `<kbd class=>`, attributes on a closing tag,
+  and a tag that never ends with `>`). Frontmatter,
+  fenced code blocks, inline code, HTML comments, other
+  HTML tags and their attributes, link destinations and
+  other URLs, and backslash-escaped tags (`\<kbd>`) are
+  skipped, while a comment shown as inline code stays
+  text and code inside a span stays part of its text.
+  Symlinks are never followed and caches are excluded; a
+  file that is not valid UTF-8 is an error on that file
+  only, while a missing path, non-Markdown file,
+  symlinked `PATH`, or library with no skill folders
+  fails the command. Without `-o` nothing is written;
+  `-o FILE` writes the text (or `--json`) report
+  atomically (temporary file then rename, existing
+  permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit
+  codes mirror the sibling commands: 0 normally, 1 on a
+  read error or bad `PATH`, and `--strict` exits 1 on
+  any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file spans (source,
+  line/end line, column, marker, kind, attributes, text,
+  words, empty flag) and issues, the summary counting
+  files, spans, plain, attributed, empty, unbalanced,
+  blank-line spans, nested, overlong, malformed, files
+  without kbd spans, files with issues, issues, and
+  errors. Library API: `build_kbd`, `check_kbd`,
+  `render_kbd`, `write_kbd`, `KBD_KINDS`,
+  `KBD_MAX_TEXT_LENGTH`, and the `KbdSpan`/`KbdIssue`/
+  `KbdFile`/`KbdReport` types.
+
 ## [0.62.0] - 2026-12-30
 
 ### Added
