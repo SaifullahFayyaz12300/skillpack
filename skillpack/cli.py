@@ -47,6 +47,10 @@ from .lists import build_lists, render_lists, write_lists
 from .lockfile import forget_install, read_lock
 from .highlights import (build_highlights, render_highlights,
                          write_highlights)
+from .superscripts import (build_superscripts, render_superscripts,
+                           write_superscripts)
+from .subscripts import (build_subscripts, render_subscripts,
+                         write_subscripts)
 from .math import build_math, render_math, write_math
 from .outline import DEFAULT_OUTLINE_MAX_DEPTH, build_outline, render_outline
 from .outdated import check_outdated
@@ -1904,6 +1908,95 @@ def _cmd_highlights(args: argparse.Namespace) -> int:
         return 1
     return 1 if args.strict and report.any_issues else 0
 
+def _cmd_superscripts(args: argparse.Namespace) -> int:
+    """Inventory Markdown superscripts in PATH and check health.
+
+    Every superscript span in every Markdown file under PATH
+    (a single Markdown file, one skill folder, or a library
+    directory) is listed with its line range, column,
+    marker, kind (single or longer), and text, and the
+    spans are checked per file: an unbalanced marker
+    (^2 with no close, or a stray 2^), an empty span (^^
+    standing alone, or ^ ^), a span crossing a blank line,
+    markers with a space against the text (^ 2^, ^2 ^ —
+    strict renderers leave those carets standing), and a
+    marker run longer than ^ (^^2^^) are issues. Footnote
+    labels ([^1]), exponent notation (2^10), and an
+    unpaired spaced caret (a ^ b) are left alone;
+    frontmatter, fenced code, inline code, HTML comments
+    and tags, URLs, and escaped carets are skipped.
+    Symlinks are never followed, caches excluded. Without
+    -o nothing is written; -o FILE writes the text (or
+    --json) report atomically and refuses to overwrite a
+    scanned source file. Exit 1 when a file cannot be read
+    or PATH is bad; --strict also exits 1 when any issue
+    exists, for CI.
+    """
+    report = build_superscripts(args.path)
+    if args.output:
+        destination = write_superscripts(report, args.output,
+                                        as_json=args.json)
+        summary = report.summary
+        print(f"superscripts: {summary['spans']} span(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['single']} single, "
+              f"{summary['longer']} longer, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_superscripts(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
+
+def _cmd_subscripts(args: argparse.Namespace) -> int:
+    """Inventory Markdown subscripts in PATH and check health.
+
+    Every subscript span in every Markdown file under PATH
+    (a single Markdown file, one skill folder, or a library
+    directory) is listed with its line range, column,
+    marker, kind (single or longer), and text, and the
+    spans are checked per file: an unbalanced marker
+    (H~2 with no close, or a stray 2~), an empty span
+    (~ ~, or ~~~ standing alone), a span crossing a blank
+    line, markers with a space against the text (~ 2~,
+    ~2 ~ — strict renderers leave those tildes standing),
+    and a marker run longer than ~ (~~~2~~~) are issues.
+    Strikethrough (~~old~~, paired or lone), approximations
+    (~5, ~ 5), ranges (5~10), and home paths (~/bin,
+    ~user) are left alone; frontmatter, fenced code,
+    inline code, HTML comments and tags, URLs, and escaped
+    tildes are skipped. Symlinks are never followed,
+    caches excluded. Without -o nothing is written; -o
+    FILE writes the text (or --json) report atomically and
+    refuses to overwrite a scanned source file. Exit 1
+    when a file cannot be read or PATH is bad; --strict
+    also exits 1 when any issue exists, for CI.
+    """
+    report = build_subscripts(args.path)
+    if args.output:
+        destination = write_subscripts(report, args.output,
+                                      as_json=args.json)
+        summary = report.summary
+        print(f"subscripts: {summary['spans']} span(s) in "
+              f"{summary['files']} file(s), "
+              f"{summary['single']} single, "
+              f"{summary['longer']} longer, "
+              f"{summary['empty']} empty, "
+              f"{summary['issues']} issue(s), "
+              f"{summary['errors']} error(s) -> {destination}")
+    elif args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(render_subscripts(report), end="")
+    if report.summary["errors"]:
+        return 1
+    return 1 if args.strict and report.any_issues else 0
+
 
 def _cmd_frontmatter(args: argparse.Namespace) -> int:
     """View or edit one skill's SKILL.md frontmatter.
@@ -2607,7 +2700,7 @@ def _cmd_completion(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillpack",
-        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventory Markdown strikethrough and check it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventory Markdown autolinks and check them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses, inventory Markdown math and check it for unbalanced delimiters, empty spans, inline spans crossing blank lines, spaces just inside inline delimiters, and overlong delimiter runs, inventory Markdown highlights and check them for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, and overlong marker runs, leaving single equals signs alone, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
+        description="Scaffold, validate, lint, list, show, find, search, preview, install, update, pin known-good versions against updates, bump skill versions, check for outdated skills, measure library stats, count declared tags, recommend related skills, find near-duplicate skills, measure completeness coverage, generate an HTML catalog, generate a Markdown index, generate a README for a skill or library, format SKILL.md frontmatter, view and edit one skill's frontmatter fields, generate a table of contents, render a paste-ready prompt, draw a skills tree, outline headings with section word counts, extract fenced code blocks, extract Markdown tables with defect checks, extract Markdown image references with alt-text and broken-local checks, inventory TODO/FIXME/XXX/HACK/NOTE markers, inventory Markdown blockquotes and check them for empty quotes, depth jumps, missing spaces, and alert defects, inventory Markdown emphasis and check it for unbalanced markers, empty emphasis, and spans crossing blank lines, inventory Markdown inline code and check it for unbalanced backticks, empty code spans, and spans crossing blank lines, inventory Markdown/HTML entities and check them for unknown names, malformed numeric/hex forms, missing semicolons, and bare ampersands, inventory Markdown strikethrough and check it for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, overlong marker runs, and paired single tildes, inventory Markdown autolinks and check them for empty brackets, malformed angle forms, invalid email addresses, and bare URLs and email addresses, inventory Markdown math and check it for unbalanced delimiters, empty spans, inline spans crossing blank lines, spaces just inside inline delimiters, and overlong delimiter runs, inventory Markdown highlights and check them for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, and overlong marker runs, leaving single equals signs alone, inventory Markdown superscripts and check them for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, and overlong caret runs, leaving footnote labels, exponent notation, and unpaired spaced carets alone, inventory Markdown subscripts and check them for unbalanced markers, empty spans, spans crossing blank lines, spaced markers, and overlong tilde runs, leaving strikethrough, approximations, ranges, and home paths alone, find duplicate file contents by hash, inventory and check Markdown links, rename, remove, doctor, audit, graph skill references, pack, inspect, diff, export, import, configure, and "
         "freeze and restore a library recipe, and generate shell completions for reusable skills for AI assistants.",
     )
     parser.add_argument("--version", action="version", version=f"skillpack {__version__}")
@@ -3543,6 +3636,55 @@ def build_parser() -> argparse.ArgumentParser:
     p_highlights.add_argument(
         "--json", action="store_true", help="machine-readable JSON report")
     p_highlights.set_defaults(func=_cmd_highlights)
+
+    p_superscripts = sub.add_parser(
+        "superscripts",
+        help="inventory Markdown superscripts in a Markdown "
+             "file, skill, or library and check their "
+             "health (unbalanced markers, empty spans, "
+             "spans crossing blank lines, spaced markers, "
+             "and overlong caret runs reported; footnote "
+             "labels and exponent notation left alone)")
+    p_superscripts.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_superscripts.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any superscript issue exists (CI)")
+    p_superscripts.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_superscripts.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_superscripts.set_defaults(func=_cmd_superscripts)
+
+    p_subscripts = sub.add_parser(
+        "subscripts",
+        help="inventory Markdown subscripts in a Markdown "
+             "file, skill, or library and check their "
+             "health (unbalanced markers, empty spans, "
+             "spans crossing blank lines, spaced markers, "
+             "and overlong tilde runs reported; "
+             "strikethrough, approximations, ranges, and "
+             "home paths left alone)")
+    p_subscripts.add_argument(
+        "path", metavar="PATH",
+        help="single Markdown file, skill folder (contains "
+             "SKILL.md), or library directory of skill folders")
+    p_subscripts.add_argument(
+        "--strict", action="store_true",
+        help="exit 1 when any subscript issue exists (CI)")
+    p_subscripts.add_argument(
+        "-o", "--output", metavar="FILE",
+        help="write the report to FILE atomically instead of "
+             "stdout (parent folders are created; a scanned "
+             "source file is refused)")
+    p_subscripts.add_argument(
+        "--json", action="store_true", help="machine-readable JSON report")
+    p_subscripts.set_defaults(func=_cmd_subscripts)
 
     p_frontmatter = sub.add_parser(
         "frontmatter",

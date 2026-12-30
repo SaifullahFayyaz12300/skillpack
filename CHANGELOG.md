@@ -4,6 +4,130 @@ All notable changes to skillpack are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.62.0] - 2026-12-30
+
+### Added
+
+- `skillpack subscripts PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown subscripts in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the lowered text in the prose —
+  `H~2~O`, `CO~2~` — where one missing tilde leaves the
+  marker standing as literal text or pairs with a later
+  `~` and lowers half the paragraph. Each span is listed
+  with its line range, column, marker, kind (single or
+  longer), and text; nesting works as renderers treat it
+  (`~outer ~inner~ outer~` is two spans), lowered text may
+  sit inside a word (`H~2~O`), and a span may wrap across
+  a line break inside its paragraph. Defects are issues
+  with line numbers: an unbalanced marker (`H~2` with no
+  close, or a stray `2~`), an empty span (`~ ~`, or a
+  `~~~` standing alone), a span crossing a blank line,
+  markers with a space against the text (`~ 2~`, `~2 ~`,
+  `~ 2 ~` — strict renderers leave those tildes
+  standing), and a marker run longer than one tilde
+  (`~~~2~~~`). Exactly `~~` is strikethrough, paired or
+  lone, and is never counted here — `strikethrough`
+  checks that text — while a run of three or more tildes
+  is claimed as an overlong subscript marker. Ordinary
+  single tildes stay clean by stated rules: an unpaired
+  approximation at a word boundary (`~5`, `about ~50%`,
+  `~ 5`, and two of them on one line as in `~5 to ~10`
+  or `~ 5 to ~ 10`), a range (`5~10`), a home path
+  (`~/bin`, `~user`, `~user/bin`), and a lone spaced
+  tilde (`a ~ b`) are not subscripts missing a close —
+  while a spaced pair around one token (`~ 2 ~`) is still
+  a spaced subscript, because approximations need no
+  closing marker. Frontmatter, fenced code blocks (`~~~`
+  fences included), inline code, HTML comments and tags,
+  link destinations and other URLs, and backslash-escaped
+  tildes (`\~not lowered\~`) are skipped, while a
+  comment shown as inline code stays text and an escaped
+  space or tilde inside a span is kept as text. Symlinks
+  are never followed and caches are excluded; a file that
+  is not valid UTF-8 is an error on that file only, while
+  a missing path, non-Markdown file, symlinked `PATH`, or
+  library with no skill folders fails the command. Without
+  `-o` nothing is written; `-o FILE` writes the text (or
+  `--json`) report atomically (temporary file then rename,
+  existing permissions kept, parent folders created) with
+  a one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit
+  codes mirror the sibling commands: 0 normally, 1 on a
+  read error or bad `PATH`, and `--strict` exits 1 on any
+  issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file spans (source,
+  line/end line, column, marker, kind, text, words, empty
+  flag) and issues, the summary counting files, spans,
+  single, longer, empty, unbalanced, blank-line spans,
+  spaced, overlong markers, files without subscripts,
+  files with issues, issues, and errors. Library API:
+  `build_subscripts`, `check_subscripts`,
+  `render_subscripts`, `write_subscripts`,
+  `SUBSCRIPT_KINDS`, and the `SubscriptSpan`/
+  `SubscriptIssue`/`SubscriptsFile`/`SubscriptsReport`
+  types.
+
+## [0.61.0] - 2026-12-30
+
+### Added
+
+- `skillpack superscripts PATH [--strict] [--json] [-o FILE]`
+  inventories Markdown superscripts in a single
+  `.md`/`.markdown` file, one skill folder, or a library
+  directory and checks the raised text in the prose —
+  `x^2^`, `10^th^` — where one missing caret leaves the
+  marker standing as literal text or pairs with a later
+  `^` and raises half the paragraph. Each span is listed
+  with its line range, column, marker, kind (single or
+  longer), and text; nesting works as renderers treat it
+  (`^outer ^inner^ outer^` is two spans), raised text may
+  sit inside a word (`un^marked^done`), and a span may
+  wrap across a line break inside its paragraph. Defects
+  are issues with line numbers: an unbalanced marker
+  (`^2` with no close, or a stray `2^`), an empty span
+  (`^^` standing alone, or `^ ^`), a span crossing a
+  blank line, markers with a space against the text
+  (`^ 2^`, `^2 ^`, `^ 2 ^` — strict renderers leave those
+  carets standing), and a marker run longer than one
+  caret (`^^2^^`; `^^` standing alone is an empty span).
+  Ordinary carets stay clean by stated rules: an unpaired
+  caret with spaces on both sides is an operator or a
+  pointer (`a ^ b`, a lone `^` under a diagram), a caret
+  between two digits is exponent notation (`2^10`), and a
+  footnote label (`[^1]`, `[^1]:`) is footnote syntax —
+  while a spaced pair on one line (`^ 2 ^`) is still a
+  spaced superscript, because operators need no closing
+  marker. Frontmatter, fenced code blocks, inline code,
+  HTML comments and tags, link destinations and other
+  URLs, and backslash-escaped carets (`\^not raised\^`)
+  are skipped, while a comment shown as inline code stays
+  text and an escaped space or caret inside a span is
+  kept as text. Symlinks are never followed and caches
+  are excluded; a file that is not valid UTF-8 is an
+  error on that file only, while a missing path,
+  non-Markdown file, symlinked `PATH`, or library with no
+  skill folders fails the command. Without `-o` nothing
+  is written; `-o FILE` writes the text (or `--json`)
+  report atomically (temporary file then rename, existing
+  permissions kept, parent folders created) with a
+  one-line summary, refusing a symlinked destination and
+  refusing to overwrite any scanned source file. Exit
+  codes mirror the sibling commands: 0 normally, 1 on a
+  read error or bad `PATH`, and `--strict` exits 1 on
+  any issue for CI. `--json` emits
+  `{path, kind, summary, files}`: per-file spans (source,
+  line/end line, column, marker, kind, text, words, empty
+  flag) and issues, the summary counting files, spans,
+  single, longer, empty, unbalanced, blank-line spans,
+  spaced, overlong markers, files without superscripts,
+  files with issues, issues, and errors. Library API:
+  `build_superscripts`, `check_superscripts`,
+  `render_superscripts`, `write_superscripts`,
+  `SUPERSCRIPT_KINDS`, and the `SuperscriptSpan`/
+  `SuperscriptIssue`/`SuperscriptsFile`/
+  `SuperscriptsReport` types.
+
 ## [0.60.0] - 2026-12-29
 
 ### Added

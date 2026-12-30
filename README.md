@@ -8,10 +8,10 @@ A skill is a folder with a `SKILL.md` file: instructions for one job, written on
 
 - Create a skill from a template, and validate it is well-formed
 - Install skills from a folder, a zip, or GitHub
-- Check links, headings, lists, blockquotes, emphasis, inline code, entities, strikethrough, autolinks, math, highlights, tables and footnotes inside skills
+- Check links, headings, lists, blockquotes, emphasis, inline code, entities, strikethrough, autolinks, math, highlights, superscripts, subscripts, tables and footnotes inside skills
 - Pack a skill for sharing, and verify it before installing
 
-Pure Python, no dependencies. 1248 tests.
+Pure Python, no dependencies. 1317 tests.
 
 ## Try it
 

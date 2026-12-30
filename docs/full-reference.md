@@ -1942,6 +1942,127 @@ counting files, spans, double, longer, empty, unbalanced,
 blank-line spans, spaced, overlong markers, files without
 highlights, files with issues, issues, and errors.
 
+### Check Markdown superscripts
+
+```bash
+skillpack superscripts skills/my-skill            # every Markdown file in a skill
+skillpack superscripts ./skills                   # every skill in a library
+skillpack superscripts skills/my-skill/SKILL.md   # one Markdown file
+skillpack superscripts ./skills --strict          # exit 1 if any superscript issue exists
+skillpack superscripts ./skills --json            # machine-readable report
+skillpack superscripts ./skills -o superscripts.txt # write the report to a file
+# ./skills (library): 12 file(s), 4 span(s), 3 single, 1 longer, 1 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 4 span(s), 3 issue(s)
+#   line 9 ^ '2' [single]
+#   line 11 ^^ '' [longer] [empty]
+```
+
+`superscripts` looks closely at the raised text in the
+prose — `x^2^`, `10^th^` — where one missing caret leaves
+the marker standing as literal text or pairs with a later
+`^` and raises half the paragraph. Every span in every
+Markdown file under a skill folder or library (or one
+single `.md` file) is listed with its line range, column,
+marker, kind (single or longer), and text. Nesting works
+as renderers treat it (`^outer ^inner^ outer^` is two
+spans), raised text may sit inside a word
+(`un^marked^done`), and a span may wrap across a line
+break inside its paragraph. Issues cover an unbalanced
+marker (`^2` with no close, or a stray `2^`), an empty
+span (`^^` standing alone, or `^ ^`), a span crossing a
+blank line, markers with a space against the text
+(`^ 2^`, `^2 ^` — strict renderers leave those carets
+standing), and a marker run longer than one caret
+(`^^2^^`; `^^` standing alone is an empty span). Ordinary
+carets stay clean by stated rules: an unpaired caret with
+spaces on both sides is an operator or a pointer
+(`a ^ b`, a lone `^` under a diagram), a caret between
+two digits is exponent notation (`2^10`), and a footnote
+label (`[^1]`, `[^1]:`) is footnote syntax — while a
+spaced pair on one line (`^ 2 ^`) is still a spaced
+superscript, because operators need no closing marker.
+Frontmatter, fenced code blocks, inline code, HTML
+comments and tags, link destinations and other URLs, and
+backslash-escaped carets (`\^not raised\^`) are skipped,
+while a comment shown as inline code stays text.
+Symlinks are never followed and caches are excluded. A
+file that cannot be read as UTF-8 is reported as an error
+on that file without stopping the rest. Without `-o`
+nothing is written; `-o FILE` writes the report (or the
+`--json` report) atomically — temporary file, then
+rename, keeping an existing file's permissions, refusing
+a symlinked destination and refusing to overwrite any
+scanned source file. Exit code: 0 normally, 1 on a read
+error or a bad `PATH` (and with `--strict`, on any
+issue); `--json` emits `{path, kind, summary, files}`
+with each file's spans (source, line/end line, column,
+marker, kind, text, words, empty flag) and issues, the
+summary counting files, spans, single, longer, empty,
+unbalanced, blank-line spans, spaced, overlong markers,
+files without superscripts, files with issues, issues,
+and errors.
+
+### Check Markdown subscripts
+
+```bash
+skillpack subscripts skills/my-skill            # every Markdown file in a skill
+skillpack subscripts ./skills                   # every skill in a library
+skillpack subscripts skills/my-skill/SKILL.md   # one Markdown file
+skillpack subscripts ./skills --strict          # exit 1 if any subscript issue exists
+skillpack subscripts ./skills --json            # machine-readable report
+skillpack subscripts ./skills -o subscripts.txt # write the report to a file
+# ./skills (library): 12 file(s), 3 span(s), 2 single, 1 longer, 1 empty, 3 issue(s), 0 error(s)
+# alpha/SKILL.md — 3 span(s), 3 issue(s)
+#   line 9 ~ '2' [single]
+#   line 11 ~~~ '' [longer] [empty]
+```
+
+`subscripts` looks closely at the lowered text in the
+prose — `H~2~O`, `CO~2~` — where one missing tilde leaves
+the marker standing as literal text or pairs with a later
+`~` and lowers half the paragraph. Every span in every
+Markdown file under a skill folder or library (or one
+single `.md` file) is listed with its line range, column,
+marker, kind (single or longer), and text. Nesting works
+as renderers treat it (`~outer ~inner~ outer~` is two
+spans), lowered text may sit inside a word (`H~2~O`), and
+a span may wrap across a line break inside its paragraph.
+Issues cover an unbalanced marker (`H~2` with no close,
+or a stray `2~`), an empty span (`~ ~`, or a `~~~`
+standing alone), a span crossing a blank line, markers
+with a space against the text (`~ 2~`, `~2 ~` — strict
+renderers leave those tildes standing), and a marker run
+longer than one tilde (`~~~2~~~`). Exactly `~~` is
+strikethrough, paired or lone, and is never counted here;
+a run of three or more tildes is an overlong subscript
+marker. Ordinary single tildes stay clean by stated
+rules: an unpaired approximation (`~5`, `~ 5`, and two of
+them on one line as in `~5 to ~10`), a range (`5~10`), a
+home path (`~/bin`, `~user`), and a lone spaced tilde
+(`a ~ b`) are not subscripts missing a close — while a
+spaced pair around one token (`~ 2 ~`) is still a spaced
+subscript, because approximations need no closing marker.
+Frontmatter, fenced code blocks, inline code, HTML
+comments and tags, link destinations and other URLs, and
+backslash-escaped tildes (`\~not lowered\~`) are
+skipped, while a comment shown as inline code stays text.
+Symlinks are never followed and caches are excluded. A
+file that cannot be read as UTF-8 is reported as an error
+on that file without stopping the rest. Without `-o`
+nothing is written; `-o FILE` writes the report (or the
+`--json` report) atomically — temporary file, then
+rename, keeping an existing file's permissions, refusing
+a symlinked destination and refusing to overwrite any
+scanned source file. Exit code: 0 normally, 1 on a read
+error or a bad `PATH` (and with `--strict`, on any
+issue); `--json` emits `{path, kind, summary, files}`
+with each file's spans (source, line/end line, column,
+marker, kind, text, words, empty flag) and issues, the
+summary counting files, spans, single, longer, empty,
+unbalanced, blank-line spans, spaced, overlong markers,
+files without subscripts, files with issues, issues, and
+errors.
+
 ### Show one installed skill
 
 ```bash
@@ -2287,7 +2408,7 @@ from skillpack import (audit, build_index, bump_skill, check_outdated, diff_skil
                        inspect_archive,
                        install_from_github,
                        pin_skill, pinned_names, read_lock, record_install,
-                       build_anchors, build_autolinks, build_blockquotes, build_math, build_highlights, build_catalog, build_emphasis, build_entities, build_strikethrough, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
+                       build_anchors, build_autolinks, build_blockquotes, build_math, build_highlights, build_superscripts, build_subscripts, build_catalog, build_emphasis, build_entities, build_strikethrough, build_footnotes, build_inline_code, build_headings, build_lists, build_changelog, build_codeblocks, build_images, build_readme, build_tables, build_skill_index, build_todos, edit_frontmatter, format_skills, generate_toc, read_frontmatter, find_duplicates, library_coverage, related_skills, rename_skill, search, show_skill, unpin_skill, write_readme,
                        install_skill, library_stats, list_skills, pack_skill,
                        skill_graph, validate_skill, verify_library, verify_paths)
 
@@ -2342,6 +2463,8 @@ struck_report = build_strikethrough("./skills")  # strikethrough health: unbalan
 autolink_report = build_autolinks("./skills")  # autolink health: empty/malformed/invalid-email/bare-url/bare-email
 math_report = build_math("./skills")  # math health: unbalanced/empty/blank-line/spaced/overlong, currency left alone
 highlight_report = build_highlights("./skills")  # highlight health: unbalanced/empty/blank-line/spaced/overlong, single equals left alone
+superscript_report = build_superscripts("./skills")  # superscript health: unbalanced/empty/blank-line/spaced/overlong, footnote labels and exponents left alone
+subscript_report = build_subscripts("./skills")  # subscript health: unbalanced/empty/blank-line/spaced/overlong, strikethrough and approximations left alone
 links = build_links("./skills")      # every link, classified + checked
 print(anchors.summary, [(l.source, l.line, l.status) for l in anchors.links])
 print(markers.summary, [(m.source, m.line, m.kind) for m in markers.markers])
